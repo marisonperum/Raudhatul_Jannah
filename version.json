@@ -1,5 +1,5 @@
 {
-  "version": "1.0.5",
-  "apk_url": "https://github.com/marisonperum/Raudhatul_Jannah/releases/download/v1.0.5/app-release.apk",
-  "release_notes": "Pembaruan v1.0.5: Penambahan fitur baru dan perbaikan performa."
+  "version": "1.0.6",
+  "apk_url": "https://github.com/marisonperum/Raudhatul_Jannah/releases/download/v1.0.6/app-release.apk",
+  "release_notes": "Pembaruan v1.0.6: Ekspor laporan Kas & Donasi (PDF/Excel), perbaikan struktur organisasi, dan proteksi orphan data."
 }

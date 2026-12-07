@@ -32,6 +32,8 @@ class AppConfig {
   static const String colPolls = 'polls';
   static const String colPollOptions = 'poll_options';
   static const String colPollVotes = 'poll_votes';
+  static const String colPerpustakaan = 'perpustakaan_digital';
+  static const String bucketPerpustakaan = 'bucket_perpustakaan';
 
   // --- Cloudinary -----------------------------------------------------------
   static const String cloudinaryCloudName = 'sthjgs5o';

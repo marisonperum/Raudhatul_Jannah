@@ -36,6 +36,21 @@ class LocalStorageService {
   static Future<void> setThemeMode(String mode) =>
       prefs.setString(_keyThemeMode, mode);
 
+  // --- PDF Reader Last Read Page --------------------------------------------
+  static int getPdfLastPage(String bookId) {
+    try {
+      return prefs.getInt('pdf_page_$bookId') ?? 1;
+    } catch (_) {
+      return 1;
+    }
+  }
+
+  static Future<void> setPdfLastPage(String bookId, int page) async {
+    try {
+      await prefs.setInt('pdf_page_$bookId', page);
+    } catch (_) {}
+  }
+
   // --- Data sensitif (token, dsb.) — Secure Storage ---------------------------
   static Future<String?> readSecure(String key) => _secure.read(key: key);
   static Future<void> writeSecure(String key, String value) =>

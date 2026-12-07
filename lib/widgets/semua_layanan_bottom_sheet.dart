@@ -89,8 +89,9 @@ class _SemuaLayananBottomSheetState extends ConsumerState<SemuaLayananBottomShee
         'title': 'GRUP 4 • MEDIA',
         'icon': Icons.perm_media_rounded,
         'items': [
-          {'label': 'Al-Qur\'an', 'icon': Icons.menu_book_rounded, 'route': '/quran', 'color': AppColors.emeraldPrimary, 'visible': true},
-          {'label': 'Pustaka Hadits', 'icon': Icons.menu_book_rounded, 'route': '/hadits', 'color': AppColors.goldLuxury, 'visible': true},
+          {'label': 'Perpustakaan', 'icon': Icons.auto_stories_rounded, 'route': '/perpustakaan', 'color': AppColors.emeraldPrimary, 'visible': true},
+          {'label': 'Al-Qur\'an', 'icon': Icons.menu_book_rounded, 'route': '/quran', 'color': AppColors.goldLuxury, 'visible': true},
+          {'label': 'Pustaka Hadits', 'icon': Icons.menu_book_rounded, 'route': '/hadits', 'color': AppColors.goldSoft, 'visible': true},
           {'label': 'Galeri Foto', 'icon': Icons.photo_library_rounded, 'route': '/galeri', 'color': Colors.purple, 'visible': true},
           {'label': 'Pengumuman', 'icon': Icons.campaign_rounded, 'route': '/pengumuman', 'color': Colors.orange, 'visible': true},
           {'label': 'Notifikasi', 'icon': Icons.notifications_rounded, 'route': '/notifikasi', 'color': AppColors.danger, 'visible': true},

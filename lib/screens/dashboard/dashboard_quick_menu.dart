@@ -13,12 +13,13 @@ class DashboardQuickMenu extends StatelessWidget {
   static const List<(String, IconData, String, Color)> _quickMenus = [
     ('Kegiatan', Icons.calendar_month_rounded, '/kegiatan', AppColors.emeraldPrimary),
     ('Al-Qur\'an', Icons.menu_book_rounded, '/quran', AppColors.goldLuxury),
+    ('Perpustakaan', Icons.auto_stories_rounded, '/perpustakaan', AppColors.emeraldDark),
     ('Kas & Donasi', Icons.account_balance_wallet_rounded, '/kas-donasi', Colors.amber),
     ('Pengumuman', Icons.campaign_rounded, '/pengumuman', Colors.orange),
     ('Musyawarah', Icons.how_to_vote_rounded, '/polling', Colors.teal),
     ('Data Jamaah', Icons.groups_rounded, '/jamaah', Colors.indigo),
     ('Galeri', Icons.photo_library_rounded, '/galeri', Colors.purple),
-    ('Struktur Org.', Icons.account_tree_rounded, '/struktur', Colors.indigo),
+    ('Struktur Org.', Icons.account_tree_rounded, '/struktur', Colors.blueGrey),
   ];
 
   @override

@@ -305,7 +305,7 @@ class ProfilScreen extends ConsumerWidget {
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(12),
                                 child: Image.network(
-                                  'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=https://github.com/bonarcaprihendra/majelis_taklim_raudhatul_jannah/releases/latest',
+                                  'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${Uri.encodeComponent('https://github.com/marisonperum/Raudhatul_Jannah/releases/latest/download/app-release.apk')}',
                                   width: 140,
                                   height: 140,
                                   fit: BoxFit.cover,
@@ -347,11 +347,11 @@ class ProfilScreen extends ConsumerWidget {
                                   ),
                                 ),
                                 onPressed: () async {
-                                  final uri = Uri.parse('https://github.com/bonarcaprihendra/majelis_taklim_raudhatul_jannah/releases/latest');
+                                  final uri = Uri.parse('https://github.com/marisonperum/Raudhatul_Jannah/releases/latest/download/app-release.apk');
                                   if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
                                     if (context.mounted) {
                                       ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('Tidak dapat membuka tautan GitHub.')),
+                                        const SnackBar(content: Text('Tidak dapat membuka unduhan APK.')),
                                       );
                                     }
                                   }

@@ -46,6 +46,7 @@ import 'screens/struktur_screen.dart';
 import 'screens/hadits_screen.dart';
 import 'screens/notification_debug_screen.dart';
 import 'screens/data_dependency_inspector_screen.dart';
+import 'screens/perpustakaan_screen.dart';
 import 'features/hadits/pages/hadits_form_page.dart';
 import 'features/quran/pages/quran_home_page.dart';
 import 'features/quran/pages/surah_detail_page.dart';
@@ -357,6 +358,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/polling',
         builder: (context, state) => const PollListPageV2(),
+      ),
+      GoRoute(
+        path: '/perpustakaan',
+        builder: (context, state) => const PerpustakaanScreen(),
       ),
     ],
   );

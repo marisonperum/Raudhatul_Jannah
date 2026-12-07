@@ -6,6 +6,8 @@ import 'package:appwrite/models.dart' as models;
 
 import '../../../../core/constants/app_config.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/services/dependency_type.dart';
+import '../../../../core/services/orphan_protection_service.dart';
 import '../../../../services/appwrite_service.dart';
 import '../../domain/entities/agenda_entity.dart';
 import '../../domain/repositories/agenda_repository.dart';
@@ -151,6 +153,15 @@ class AgendaRepositoryImpl implements AgendaRepository {
   @override
   Future<void> deleteEvent(String id) async {
     try {
+      final counts = await OrphanProtectionService.getDependencyCountsByType(
+        type: DependencyType.event,
+        parentId: id,
+      );
+      final totalRegs = counts['Pendaftaran Agenda'] ?? 0;
+      if (totalRegs > 0) {
+        throw ServerFailure('Agenda masih memiliki data pendaftaran jamaah ($totalRegs pendaftar). Batalkan penghapusan.');
+      }
+
       await _tables.deleteRow(
         databaseId: AppConfig.appwriteDatabaseId,
         tableId: AppConfig.colEvents,
@@ -161,6 +172,9 @@ class AgendaRepositoryImpl implements AgendaRepository {
         e.message ?? 'Gagal menghapus agenda.',
         code: e.type,
       );
+    } catch (e) {
+      if (e is ServerFailure) rethrow;
+      throw ServerFailure('Gagal menghapus agenda: $e');
     }
   }
 

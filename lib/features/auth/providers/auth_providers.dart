@@ -2,6 +2,7 @@
 // AUTH PROVIDERS — Riverpod state & controller
 // ============================================================================
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/app_config.dart';
 import '../../../core/error/failure.dart';
@@ -46,15 +47,27 @@ class AuthController extends AsyncNotifier<UserEntity?> {
         await FcmService.subscribeTopics(topics);
         final token = await FcmService.requestPermissionAndGetToken();
         if (token != null) {
-          await ref.read(authRepositoryProvider).saveFcmToken(token);
+          await _saveFcmToken(token);
           FcmService.onTokenRefresh((newToken) {
-            ref.read(authRepositoryProvider).saveFcmToken(newToken);
+            _saveFcmToken(newToken);
           });
         }
-      } catch (_) {
-        // FCM opsional — abaikan kegagalan.
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('FCM registration failed: $e');
+        }
       }
     });
+  }
+
+  Future<void> _saveFcmToken(String token) async {
+    try {
+      await ref.read(authRepositoryProvider).saveFcmToken(token);
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('FCM token could not be saved: $e');
+      }
+    }
   }
 
   Future<void> login({
@@ -98,6 +111,33 @@ class AuthController extends AsyncNotifier<UserEntity?> {
     state = await AsyncValue.guard(() async {
       return ref.read(authRepositoryProvider).reloadProfile();
     });
+  }
+
+  /// Ubah nama, telepon, dan alamat user aktif.
+  Future<void> updateProfile({
+    required String name,
+    required String phone,
+    required String address,
+  }) async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    await ref.read(authRepositoryProvider).updateProfile(
+          uid: current.uid,
+          name: name,
+          phone: phone,
+          address: address,
+        );
+    await refreshProfile();
+  }
+
+  Future<void> updatePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) {
+    return ref.read(authRepositoryProvider).updatePassword(
+          oldPassword: oldPassword,
+          newPassword: newPassword,
+        );
   }
 
   Future<void> logout() async {

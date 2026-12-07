@@ -458,9 +458,55 @@ class _ManageUserDialogState extends ConsumerState<_ManageUserDialog> {
   bool get _isPengurusSelected => _selectedRole == 'pengurus';
   bool get _isSuperAdminTarget => widget.user.role == 'super_admin';
 
+  bool get _isSelf {
+    final currentUserId = ref.read(authStateProvider).valueOrNull?.uid;
+    return currentUserId != null && currentUserId == widget.user.userId;
+  }
+
+  String? _validateSecurityRules({bool isDeactivating = false}) {
+    final authState = ref.read(authStateProvider);
+    final currentUser = authState.valueOrNull ?? authState.value;
+    final callerRole = currentUser?.role;
+
+    // Fallback aman bila authState sedang refresh
+    if (callerRole == null) return null;
+
+    if (callerRole == UserRole.superAdmin) return null;
+
+    final targetRole = widget.user.role;
+
+    if (callerRole == UserRole.ketua) {
+      if (targetRole == 'super_admin' || _selectedRole == 'super_admin') {
+        return 'Ketua tidak memiliki hak akses untuk mengubah Super Admin.';
+      }
+      if (_isSelf && isDeactivating) {
+        return 'Ketua tidak dapat menonaktifkan akun sendiri.';
+      }
+      return null;
+    }
+
+    if (callerRole == UserRole.pengurus) {
+      if (targetRole == 'super_admin' || targetRole == 'ketua' || _selectedRole == 'ketua' || _selectedRole == 'super_admin') {
+        return 'Pengurus tidak memiliki hak akses untuk mengubah Ketua atau Super Admin.';
+      }
+      if (_isSelf) {
+        return 'Pengurus tidak dapat mengubah peran atau status akun sendiri.';
+      }
+      return null;
+    }
+
+    return null;
+  }
+
   Future<void> _approveAndSave() async {
-    setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
+    final securityError = _validateSecurityRules();
+    if (securityError != null) {
+      messenger.showSnackBar(SnackBar(content: Text(securityError), backgroundColor: AppColors.danger));
+      return;
+    }
+
+    setState(() => _saving = true);
     final repo = ref.read(manajemenUserRepositoryProvider);
     final subRole = _isPengurusSelected ? _selectedSubRole : null;
     try {
@@ -472,7 +518,10 @@ class _ManageUserDialogState extends ConsumerState<_ManageUserDialog> {
         );
       }
       await repo.setStatus(userId: widget.user.userId, status: 'aktif');
-      ref.invalidate(userListProvider);
+      refreshAllUserProviders(ref);
+      if (_isSelf) {
+        await ref.read(authStateProvider.notifier).refreshProfile();
+      }
       if (!mounted) return;
       Navigator.of(context).pop();
       messenger.showSnackBar(
@@ -499,8 +548,14 @@ class _ManageUserDialogState extends ConsumerState<_ManageUserDialog> {
   }
 
   Future<void> _saveRole() async {
-    setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
+    final securityError = _validateSecurityRules();
+    if (securityError != null) {
+      messenger.showSnackBar(SnackBar(content: Text(securityError), backgroundColor: AppColors.danger));
+      return;
+    }
+
+    setState(() => _saving = true);
     final repo = ref.read(manajemenUserRepositoryProvider);
     final subRole = _isPengurusSelected ? _selectedSubRole : null;
     try {
@@ -509,8 +564,10 @@ class _ManageUserDialogState extends ConsumerState<_ManageUserDialog> {
         role: _selectedRole,
         subRole: subRole,
       );
-      ref.invalidate(userListProvider);
-      await ref.read(authStateProvider.notifier).refreshProfile();
+      refreshAllUserProviders(ref);
+      if (_isSelf) {
+        await ref.read(authStateProvider.notifier).refreshProfile();
+      }
       if (!mounted) return;
       Navigator.of(context).pop();
       messenger.showSnackBar(
@@ -537,12 +594,21 @@ class _ManageUserDialogState extends ConsumerState<_ManageUserDialog> {
   }
 
   Future<void> _changeStatus(String newStatus, String successMessage) async {
-    setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
+    final securityError = _validateSecurityRules(isDeactivating: newStatus == 'nonaktif');
+    if (securityError != null) {
+      messenger.showSnackBar(SnackBar(content: Text(securityError), backgroundColor: AppColors.danger));
+      return;
+    }
+
+    setState(() => _saving = true);
     final repo = ref.read(manajemenUserRepositoryProvider);
     try {
       await repo.setStatus(userId: widget.user.userId, status: newStatus);
-      ref.invalidate(userListProvider);
+      refreshAllUserProviders(ref);
+      if (_isSelf) {
+        await ref.read(authStateProvider.notifier).refreshProfile();
+      }
       if (!mounted) return;
       Navigator.of(context).pop();
       messenger.showSnackBar(SnackBar(content: Text(successMessage)));
@@ -564,246 +630,591 @@ class _ManageUserDialogState extends ConsumerState<_ManageUserDialog> {
     }
   }
 
+  Future<void> _toggleSoftDelete() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final newHidden = !widget.user.isHidden;
+    final securityError = _validateSecurityRules(isDeactivating: newHidden);
+    if (securityError != null) {
+      messenger.showSnackBar(SnackBar(content: Text(securityError), backgroundColor: AppColors.danger));
+      return;
+    }
+
+    setState(() => _saving = true);
+    final repo = ref.read(manajemenUserRepositoryProvider);
+    try {
+      await repo.setHiddenStatus(userId: widget.user.userId, isHidden: newHidden);
+      refreshAllUserProviders(ref);
+      if (_isSelf) {
+        await ref.read(authStateProvider.notifier).refreshProfile();
+      }
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            newHidden
+                ? 'User ${widget.user.name} berhasil disembunyikan (Soft Delete).'
+                : 'User ${widget.user.name} berhasil dipulihkan (Restore).',
+          ),
+          backgroundColor: newHidden ? AppColors.warning : AppColors.success,
+        ),
+      );
+    } on Failure catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      messenger.showSnackBar(
+        SnackBar(content: Text('Gagal mengubah status soft delete: ${e.message}')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Gagal mengubah status soft delete: terjadi kesalahan.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final user = widget.user;
     final callerIsSuperAdmin =
         ref.watch(authStateProvider).valueOrNull?.role == UserRole.superAdmin;
     final canEditTarget = !_isSuperAdminTarget || callerIsSuperAdmin;
 
-    // Tampilan khusus untuk User yang MENUNGGU VERIFIKASI (Pending)
-    if (user.isPending) {
-      return AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            const Icon(Icons.verified_user_rounded, color: AppColors.goldLuxury),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Verifikasi Pendaftar',
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 17),
-              ),
+    final statusColor = user.isAktif
+        ? AppColors.success
+        : (user.isPending ? AppColors.warning : AppColors.textSecondary);
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 420),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF0F172A) : Colors.white,
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(
+            color: const Color(0xFFD4A652).withValues(alpha: 0.5),
+            width: 1.5,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.25),
+              blurRadius: 24,
+              offset: const Offset(0, 10),
+            ),
+            BoxShadow(
+              color: const Color(0xFFD4A652).withValues(alpha: 0.12),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
-        content: SingleChildScrollView(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: AppColors.warning.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
-                ),
-                child: Text(
-                  'STATUS: MENUNGGU PERSETUJUAN',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.warning,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                user.name,
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w800, fontSize: 16),
-              ),
-              const SizedBox(height: 14),
-              if (canEditTarget) ...[
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedRole,
-                  decoration: const InputDecoration(
-                    labelText: 'Peran Saat Disetujui',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: _roleChoices
-                      .map((c) => DropdownMenuItem(value: c.$1, child: Text(c.$2)))
-                      .toList(),
-                  onChanged: _saving
-                      ? null
-                      : (val) {
-                          if (val != null) {
-                            setState(() => _selectedRole = val);
-                          }
-                        },
-                ),
-                if (_isPengurusSelected) ...[
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String?>(
-                    initialValue: _selectedSubRole,
-                    decoration: const InputDecoration(
-                      labelText: 'Jabatan dalam Pengurus',
-                      border: OutlineInputBorder(),
+              // 1. PREMIUM ISLAMIC EMERALD + GOLD HEADER WITH ORNAMENT
+              Stack(
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xFF022B26),
+                          Color(0xFF0D5C4D),
+                          Color(0xFF04423A),
+                        ],
+                      ),
                     ),
-                    items: UserProfileItem.pengurusSubRoles
-                        .map((c) => DropdownMenuItem<String?>(
-                              value: c.$1,
-                              child: Text(c.$2),
-                            ))
-                        .toList(),
-                    onChanged: _saving
-                        ? null
-                        : (val) => setState(() => _selectedSubRole = val),
+                    child: Row(
+                      children: [
+                        // Avatar dengan Gold Ring Glow
+                        Container(
+                          padding: const EdgeInsets.all(2.5),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFFD4A652), Color(0xFFF7E1AD)],
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFFD4A652).withValues(alpha: 0.4),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: CircleAvatar(
+                            radius: 24,
+                            backgroundColor: const Color(0xFF022B26),
+                            child: Text(
+                              user.name.trim().isNotEmpty
+                                  ? user.name.trim()[0].toUpperCase()
+                                  : 'U',
+                              style: GoogleFonts.poppins(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFFD4A652),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                user.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.poppins(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  // Role Badge
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 2.5),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFD4A652)
+                                          .withValues(alpha: 0.22),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: const Color(0xFFD4A652)
+                                            .withValues(alpha: 0.6),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      user.roleLabel.toUpperCase(),
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: const Color(0xFFD4A652),
+                                        letterSpacing: 0.4,
+                                      ),
+                                    ),
+                                  ),
+                                  // Status Badge
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 2.5),
+                                    decoration: BoxDecoration(
+                                      color: statusColor.withValues(alpha: 0.22),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: statusColor.withValues(alpha: 0.6),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          width: 5,
+                                          height: 5,
+                                          decoration: BoxDecoration(
+                                            color: statusColor,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          user.statusLabel.toUpperCase(),
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: statusColor,
+                                            letterSpacing: 0.4,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.close_rounded,
+                              color: Colors.white70, size: 20),
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Background Islamic Ornament Vector Icon
+                  Positioned(
+                    right: -10,
+                    top: -10,
+                    child: IgnorePointer(
+                      child: Opacity(
+                        opacity: 0.08,
+                        child: Icon(
+                          Icons.brightness_3_rounded,
+                          size: 96,
+                          color: const Color(0xFFD4A652),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
-              ],
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: _saving ? null : () => Navigator.of(context).pop(),
-            child: const Text('Batal'),
-          ),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: _saving
-                ? null
-                : () => _changeStatus('nonaktif', 'Pendaftaran ${user.name} ditolak.'),
-            icon: const Icon(Icons.close_rounded, size: 18),
-            label: const Text('Tolak'),
-          ),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.success,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: _saving ? null : _approveAndSave,
-            icon: const Icon(Icons.check_rounded, size: 18),
-            label: const Text('Setujui'),
-          ),
-        ],
-      );
-    }
+              ),
 
-    // Tampilan standar untuk User yang sudah AKTIF / NONAKTIF
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: Text(
-        'Kelola Peran & Status',
-        style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 17),
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              user.name,
-              style: GoogleFonts.inter(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Status saat ini: ${user.statusLabel}',
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (canEditTarget) ...[
-              DropdownButtonFormField<String>(
-                initialValue: _selectedRole,
-                decoration: const InputDecoration(
-                  labelText: 'Ubah Peran',
-                  border: OutlineInputBorder(),
-                ),
-                items: _roleChoices
-                    .map(
-                      (c) =>
-                          DropdownMenuItem(value: c.$1, child: Text(c.$2)),
-                    )
-                    .toList(),
-                onChanged: _saving
-                    ? null
-                    : (val) {
-                        if (val != null) {
-                          setState(() => _selectedRole = val);
-                        }
-                      },
-              ),
-              if (_isPengurusSelected)
-                DropdownButtonFormField<String?>(
-                  initialValue: _selectedSubRole,
-                  decoration: const InputDecoration(
-                    labelText: 'Jabatan dalam Pengurus',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: UserProfileItem.pengurusSubRoles
-                      .map(
-                        (c) => DropdownMenuItem<String?>(
-                          value: c.$1,
-                          child: Text(c.$2),
+              // 2. BODY CONTENT (DROPDOWNS WRAPPED IN PREMIUM CARD)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (user.isPending) ...[
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.warning.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                              color: AppColors.warning.withValues(alpha: 0.4)),
                         ),
-                      )
-                      .toList(),
-                  onChanged: _saving
-                      ? null
-                      : (val) => setState(() => _selectedSubRole = val),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.hourglass_top_rounded,
+                                color: AppColors.warning, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Pendaftar baru menunggu verifikasi pengurus.',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDark
+                                      ? Colors.white
+                                      : AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+
+                    if (canEditTarget) ...[
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFF8F6F1),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.03),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.tune_rounded,
+                                    size: 16, color: Color(0xFF0D5C4D)),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Pengaturan Peran Organisasi',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0D5C4D),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            DropdownButtonFormField<String>(
+                              initialValue: _selectedRole,
+                              decoration: InputDecoration(
+                                labelText: 'Pilih Peran User',
+                                labelStyle: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12, fontWeight: FontWeight.w600),
+                                filled: true,
+                                fillColor: isDark
+                                    ? const Color(0xFF0F172A)
+                                    : Colors.white,
+                                contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 10),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide(
+                                      color: isDark
+                                          ? const Color(0xFF334155)
+                                          : const Color(0xFFCBD5E1)),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide(
+                                      color: isDark
+                                          ? const Color(0xFF334155)
+                                          : const Color(0xFFCBD5E1)),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFFD4A652), width: 1.5),
+                                ),
+                              ),
+                              items: _roleChoices
+                                  .map(
+                                    (c) => DropdownMenuItem(
+                                        value: c.$1, child: Text(c.$2)),
+                                  )
+                                  .toList(),
+                              onChanged: _saving
+                                  ? null
+                                  : (val) {
+                                      if (val != null) {
+                                        setState(() => _selectedRole = val);
+                                      }
+                                    },
+                            ),
+                            if (_isPengurusSelected) ...[
+                              const SizedBox(height: 12),
+                              DropdownButtonFormField<String?>(
+                                initialValue: _selectedSubRole,
+                                decoration: InputDecoration(
+                                  labelText: 'Jabatan Spesifik Pengurus',
+                                  labelStyle: GoogleFonts.plusJakartaSans(
+                                      fontSize: 12, fontWeight: FontWeight.w600),
+                                  filled: true,
+                                  fillColor: isDark
+                                      ? const Color(0xFF0F172A)
+                                      : Colors.white,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 10),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: BorderSide(
+                                        color: isDark
+                                            ? const Color(0xFF334155)
+                                            : const Color(0xFFCBD5E1)),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: BorderSide(
+                                        color: isDark
+                                            ? const Color(0xFF334155)
+                                            : const Color(0xFFCBD5E1)),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: const BorderSide(
+                                        color: Color(0xFFD4A652), width: 1.5),
+                                  ),
+                                ),
+                                items: UserProfileItem.pengurusSubRoles
+                                    .map(
+                                      (c) => DropdownMenuItem<String?>(
+                                        value: c.$1,
+                                        child: Text(c.$2),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: _saving
+                                    ? null
+                                    : (val) =>
+                                        setState(() => _selectedSubRole = val),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                    ],
+
+                    // 3. ACTION BUTTONS (PERSIS PERSYARATAN POINT 8)
+                    // Baris 1: Arsipkan / Soft Delete & Nonaktifkan / Aktifkan dalam satu baris
+                    if (!_isSuperAdminTarget) ...[
+                      Row(
+                        children: [
+                          // Tombol 1: Arsipkan / Soft Delete / Restore
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: user.isHidden
+                                    ? AppColors.success
+                                    : AppColors.warning,
+                                side: BorderSide(
+                                  color: user.isHidden
+                                      ? AppColors.success
+                                      : AppColors.warning,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                              ),
+                              onPressed: _saving ? null : _toggleSoftDelete,
+                              icon: Icon(
+                                user.isHidden
+                                    ? Icons.restore_rounded
+                                    : Icons.archive_outlined,
+                                size: 16,
+                              ),
+                              label: Text(
+                                user.isHidden ? 'Pulihkan' : 'Arsipkan',
+                                style: GoogleFonts.poppins(
+                                    fontWeight: FontWeight.w700, fontSize: 12),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          // Tombol 2: Nonaktifkan / Aktifkan / Setujui / Tolak
+                          Expanded(
+                            child: user.isPending
+                                ? ElevatedButton.icon(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppColors.success,
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 12),
+                                    ),
+                                    onPressed: _saving ? null : _approveAndSave,
+                                    icon: const Icon(Icons.check_circle_rounded,
+                                        size: 16),
+                                    label: Text(
+                                      'Setujui',
+                                      style: GoogleFonts.poppins(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12),
+                                    ),
+                                  )
+                                : OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: user.isNonaktif
+                                          ? AppColors.success
+                                          : AppColors.danger,
+                                      side: BorderSide(
+                                        color: user.isNonaktif
+                                            ? AppColors.success
+                                            : AppColors.danger,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 12),
+                                    ),
+                                    onPressed: _saving
+                                        ? null
+                                        : () => _changeStatus(
+                                              user.isNonaktif
+                                                  ? 'aktif'
+                                                  : 'nonaktif',
+                                              user.isNonaktif
+                                                  ? '${user.name} berhasil diaktifkan.'
+                                                  : '${user.name} berhasil dinonaktifkan.',
+                                            ),
+                                    icon: Icon(
+                                      user.isNonaktif
+                                          ? Icons.play_arrow_rounded
+                                          : Icons.block_rounded,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      user.isNonaktif
+                                          ? 'Aktifkan'
+                                          : 'Nonaktifkan',
+                                      style: GoogleFonts.poppins(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12),
+                                    ),
+                                  ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+
+                    // Baris 2: Simpan Perubahan full width di bawah
+                    if (canEditTarget)
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0D5C4D),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            elevation: 4,
+                            shadowColor:
+                                const Color(0xFF0D5C4D).withValues(alpha: 0.4),
+                          ),
+                          onPressed: _saving ? null : _saveRole,
+                          child: _saving
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(Icons.check_circle_outline_rounded,
+                                        size: 18),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Simpan Perubahan',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                      ),
+                  ],
                 ),
+              ),
             ],
-          ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: const Text('Tutup'),
-        ),
-        if (!_isSuperAdminTarget)
-          if (user.isNonaktif)
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.success,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: _saving
-                  ? null
-                  : () =>
-                      _changeStatus('aktif', '${user.name} berhasil diaktifkan.'),
-              icon: const Icon(Icons.play_arrow_rounded, size: 18),
-              label: const Text('Aktifkan'),
-            )
-          else
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.danger,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: _saving
-                  ? null
-                  : () => _changeStatus(
-                      'nonaktif', '${user.name} berhasil dinonaktifkan.'),
-              icon: const Icon(Icons.block_rounded, size: 18),
-              label: const Text('Nonaktifkan'),
-            ),
-        if (canEditTarget)
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.emeraldPrimary,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: _saving ? null : _saveRole,
-            child: _saving
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Text('Simpan Peran'),
-          ),
-      ],
     );
   }
 }

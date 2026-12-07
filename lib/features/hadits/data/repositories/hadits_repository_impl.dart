@@ -6,6 +6,8 @@ import 'package:appwrite/models.dart' as models;
 
 import '../../../../core/constants/app_config.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/services/dependency_type.dart';
+import '../../../../core/services/orphan_protection_service.dart';
 import '../../../../services/appwrite_service.dart';
 import '../../domain/entities/hadits_entity.dart';
 
@@ -66,6 +68,14 @@ class HaditsRepositoryImpl {
   /// Hapus hadits dari Appwrite.
   Future<void> deleteHadits(String id) async {
     try {
+      final counts = await OrphanProtectionService.getDependencyCountsByType(
+        type: DependencyType.hadits,
+        parentId: id,
+      );
+      if (counts.values.any((c) => c > 0)) {
+        throw ServerFailure('Hadits masih memiliki data terhubung. Batalkan penghapusan.');
+      }
+
       await _tables.deleteRow(
         databaseId: AppConfig.appwriteDatabaseId,
         tableId: AppConfig.colHadits,
@@ -76,6 +86,9 @@ class HaditsRepositoryImpl {
         e.message ?? 'Gagal menghapus hadits.',
         code: e.type,
       );
+    } catch (e) {
+      if (e is ServerFailure) rethrow;
+      throw ServerFailure('Gagal menghapus hadits: $e');
     }
   }
 

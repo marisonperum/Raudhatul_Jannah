@@ -1,5 +1,5 @@
 // ============================================================================
-// PENGUMUMAN — Undangan PDF Generator (Kop Surat Resmi & Tanda Tangan Dinamis)
+// PENGUMUMAN — Undangan PDF Generator (Single Source of Truth from Appwrite)
 // ============================================================================
 import 'package:appwrite/appwrite.dart';
 import 'package:flutter/services.dart';
@@ -20,7 +20,7 @@ class UndanganPdfGenerator {
       final result = await tables.listRows(
         databaseId: AppConfig.appwriteDatabaseId,
         tableId: AppConfig.colOrganizationStructure,
-        queries: [Query.limit(50)],
+        queries: [Query.orderAsc('sorting_order'), Query.limit(50)],
       );
       for (final row in result.rows) {
         final d = row.data;
@@ -29,6 +29,10 @@ class UndanganPdfGenerator {
           final name = d['name'] as String? ?? '';
           if (name.isNotEmpty) return name;
         }
+      }
+      if (result.rows.isNotEmpty) {
+        final name = result.rows.first.data['name'] as String? ?? '';
+        if (name.isNotEmpty) return name;
       }
     } catch (_) {}
     return 'Ketua Majelis Ta\'lim';
@@ -76,7 +80,24 @@ class UndanganPdfGenerator {
   }) async {
     final ketuaName = await _fetchKetuaName();
     final bismillahImage = await _fetchBismillahCalligraphy();
-    final pdf = pw.Document();
+
+    // Load Unicode-compliant fonts via PdfGoogleFonts
+    pw.Font fontRegular;
+    pw.Font fontBold;
+    try {
+      fontRegular = await PdfGoogleFonts.plusJakartaSansRegular();
+      fontBold = await PdfGoogleFonts.plusJakartaSansBold();
+    } catch (_) {
+      fontRegular = pw.Font.helvetica();
+      fontBold = pw.Font.helveticaBold();
+    }
+
+    final pdf = pw.Document(
+      theme: pw.ThemeData.withFont(
+        base: fontRegular,
+        bold: fontBold,
+      ),
+    );
 
     // Muat logo aplikasi dari asset
     pw.MemoryImage? logoImage;
@@ -85,7 +106,7 @@ class UndanganPdfGenerator {
       logoImage = pw.MemoryImage(byteData.buffer.asUint8List());
     } catch (_) {}
 
-    // Muat font Amiri Bold sebagai cadangan (fallback) bila storage offline
+    // Muat font Amiri Bold sebagai cadangan (fallback)
     pw.Font? arabicBoldFont;
     try {
       final amiriBoldData = await rootBundle.load('assets/fonts/Amiri-Bold.ttf');
@@ -95,10 +116,28 @@ class UndanganPdfGenerator {
     final recipientName = user?.name ?? 'Jamaah Majelis';
     final userAddress = user?.address ?? '';
     final recipientBlock = userAddress.isNotEmpty
-        ? 'Alamat / Blok: $userAddress'
-        : (invitation.targetBlok?.isNotEmpty == true
-            ? 'Wilayah / Blok: ${invitation.targetBlok}'
-            : 'Warga Majelis Ta\'lim');
+        ? userAddress
+        : (invitation.targetBlock.isNotEmpty == true
+            ? invitation.targetBlock
+            : 'Perumahan Marison, Karangrejek Wonosari');
+
+    // Tanggal Surat (Publish) vs Tanggal Acara (Event)
+    final suratDateFormatted = _formatFullDate(invitation.publishDate);
+    final eventDateFormatted = invitation.eventDate != null
+        ? _formatDayAndDate(invitation.eventDate!)
+        : _formatDayAndDate(invitation.publishDate.add(const Duration(days: 3)));
+
+    final eventTimeFormatted = invitation.eventStartTime.isNotEmpty
+        ? '${invitation.eventStartTime}${invitation.eventEndTime.isNotEmpty ? " - ${invitation.eventEndTime}" : ""}'
+        : '08.00 - 10.30 WIB';
+
+    final eventLocationFormatted = invitation.eventLocation.isNotEmpty
+        ? invitation.eventLocation
+        : 'Masjid Raudhatul Jannah, Perumahan Marison, Karangduwet RT 23 RW 10, Karangrejek Wonosari';
+
+    final letterNum = invitation.letterNumber.isNotEmpty
+        ? invitation.letterNumber
+        : '042/MT-RJ/UND/${_romanMonths[invitation.publishDate.month - 1]}/${invitation.publishDate.year}';
 
     pdf.addPage(
       pw.Page(
@@ -108,9 +147,7 @@ class UndanganPdfGenerator {
           return pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              // ==============================================================
-              // KOP SURAT RESMI (Sesuai Referensi & Logo Aplikasi)
-              // ==============================================================
+              // KOP SURAT RESMI
               pw.Row(
                 crossAxisAlignment: pw.CrossAxisAlignment.center,
                 children: [
@@ -158,14 +195,14 @@ class UndanganPdfGenerator {
               pw.SizedBox(height: 6),
               pw.Divider(color: PdfColors.green800, thickness: 2.5),
               pw.Divider(color: PdfColors.amber800, thickness: 1),
-              pw.SizedBox(height: 16),
+              pw.SizedBox(height: 14),
 
-              // Bismillah — Mengambil langsung dari Appwrite Storage (`file_DB` / `6b1413d200087b83842b`)
+              // Bismillah
               if (bismillahImage != null) ...[
                 pw.Center(
-                  child: pw.Image(bismillahImage, width: 340, height: 72),
+                  child: pw.Image(bismillahImage, width: 320, height: 68),
                 ),
-                pw.SizedBox(height: 16),
+                pw.SizedBox(height: 14),
               ] else ...[
                 pw.Center(
                   child: pw.Column(
@@ -193,62 +230,63 @@ class UndanganPdfGenerator {
                     ],
                   ),
                 ),
-                pw.SizedBox(height: 16),
+                pw.SizedBox(height: 14),
               ],
 
-              // Nomor Surat & Tanggal (Wonosari, Gunungkidul)
+              // Header Surat dengan Fixed-Width Label Alignment
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      pw.Text('Nomor : 042/MT-RJ/UND/${invitation.id.substring(0, 4).toUpperCase()}'),
-                      pw.Text('Lampiran : 1 Berkas'),
-                      pw.Text('Perihal : Undangan Resmi Majelis'),
-                    ],
+                  pw.Expanded(
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        _buildAlignedRow('Nomor', letterNum),
+                        pw.SizedBox(height: 3),
+                        _buildAlignedRow('Lampiran', '1 Berkas'),
+                        pw.SizedBox(height: 3),
+                        _buildAlignedRow('Perihal', 'Undangan Resmi (${invitation.priorityLevel})'),
+                      ],
+                    ),
                   ),
+                  pw.SizedBox(width: 10),
                   pw.Text(
-                    'Wonosari, ${_formatDate(invitation.publishDate)}',
-                    style: const pw.TextStyle(color: PdfColors.grey800),
+                    'Wonosari, $suratDateFormatted',
+                    style: const pw.TextStyle(color: PdfColors.grey800, fontSize: 10),
                   ),
                 ],
               ),
-              pw.SizedBox(height: 20),
+              pw.SizedBox(height: 16),
 
-              // Penerima (Kepada Yth)
-              pw.Text('Kepada Yth.'),
+              // Penerima (Kepada Yth) dengan Alignment Rapi
+              pw.Text('Kepada Yth.', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10.5)),
+              pw.SizedBox(height: 4),
+              _buildAlignedRow('Nama', 'Bapak/Ibu/Saudara/i $recipientName', labelWidth: 70),
               pw.SizedBox(height: 3),
-              pw.Text(
-                'Bapak/Ibu/Saudara/i $recipientName',
-                style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12),
-              ),
-              pw.Text(
-                recipientBlock,
-                style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey700),
-              ),
-              pw.Text('di Tempat'),
-              pw.SizedBox(height: 18),
+              _buildAlignedRow('Wilayah / Blok', recipientBlock, labelWidth: 70),
+              pw.SizedBox(height: 3),
+              pw.Text('di Tempat', style: const pw.TextStyle(fontSize: 10)),
+              pw.SizedBox(height: 14),
 
               // Salam Pembuka
-              pw.Text('Assalamu\'alaikum Warahmatullahi Wabarakatuh,'),
-              pw.SizedBox(height: 10),
+              pw.Text('Assalamu\'alaikum Warahmatullahi Wabarakatuh,', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10.5)),
+              pw.SizedBox(height: 8),
               pw.Text(
                 'Segala puji dan syukur kita panjatkan ke hadirat Allah SWT atas segala nikmat iman, islam, dan kesehatan. Sholawat serta salam semoga senantiasa tercurah limpahkan kepada junjungan kita Nabi Besar Muhammad SAW, beserta keluarga, sahabat, dan para pengikutnya hingga akhir zaman.',
                 textAlign: pw.TextAlign.justify,
-                style: const pw.TextStyle(fontSize: 10.5, height: 1.3),
+                style: const pw.TextStyle(fontSize: 10, height: 1.3),
               ),
-              pw.SizedBox(height: 14),
+              pw.SizedBox(height: 12),
 
-              // Kotak Detail Undangan
+              // Detail Acara Resmi (Perfect Table/Row Alignment)
               pw.Container(
                 width: double.infinity,
-                padding: const pw.EdgeInsets.all(14),
+                padding: const pw.EdgeInsets.all(12),
                 decoration: pw.BoxDecoration(
-                  color: PdfColors.teal50,
+                  color: PdfColors.amber50,
                   borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
-                  border: pw.Border.all(color: PdfColors.teal200, width: 1.2),
+                  border: pw.Border.all(color: PdfColors.amber300, width: 1.2),
                 ),
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -256,28 +294,34 @@ class UndanganPdfGenerator {
                     pw.Text(
                       invitation.title,
                       style: pw.TextStyle(
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.teal900,
+                        color: PdfColors.brown900,
                       ),
                     ),
                     pw.SizedBox(height: 8),
+                    _buildAlignedRow('Hari, Tanggal', eventDateFormatted, labelWidth: 85),
+                    pw.SizedBox(height: 4),
+                    _buildAlignedRow('Waktu', eventTimeFormatted, labelWidth: 85),
+                    pw.SizedBox(height: 4),
+                    _buildAlignedRow('Tempat', eventLocationFormatted, labelWidth: 85),
+                    pw.SizedBox(height: 8),
                     pw.Text(
                       invitation.content,
-                      style: const pw.TextStyle(fontSize: 10.5, height: 1.35),
+                      style: const pw.TextStyle(fontSize: 10, height: 1.3),
                     ),
                   ],
                 ),
               ),
-              pw.SizedBox(height: 16),
+              pw.SizedBox(height: 14),
 
               // Paragraf Penutup
               pw.Text(
                 'Demikian surat undangan ini kami sampaikan. Mengingat pentingnya acara tersebut, kehadiran Bapak/Ibu/Saudara/i sekalian sangat kami nantikan demi menjalin silaturahmi serta mendapatkan keberkahan majelis ilmu.',
                 textAlign: pw.TextAlign.justify,
-                style: const pw.TextStyle(fontSize: 10.5, height: 1.3),
+                style: const pw.TextStyle(fontSize: 10, height: 1.3),
               ),
-              pw.SizedBox(height: 10),
+              pw.SizedBox(height: 8),
               pw.Text('Wabillahi taufiq wal hidayah,'),
               pw.Text('Wassalamu\'alaikum Warahmatullahi Wabarakatuh.'),
               pw.Spacer(),
@@ -289,16 +333,16 @@ class UndanganPdfGenerator {
                   pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.center,
                     children: [
-                      pw.Text('Pengurus Majelis Ta\'lim Raudhatul Jannah'),
-                      pw.SizedBox(height: 4),
-                      pw.Text('Ketua Majelis'),
-                      pw.SizedBox(height: 50),
+                      pw.Text('Pengurus Majelis Ta\'lim Raudhatul Jannah', style: const pw.TextStyle(fontSize: 10)),
+                      pw.SizedBox(height: 3),
+                      pw.Text('Ketua Majelis', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10.5)),
+                      pw.SizedBox(height: 44),
                       pw.Text(
                         ketuaName,
                         style: pw.TextStyle(
                           fontWeight: pw.FontWeight.bold,
                           decoration: pw.TextDecoration.underline,
-                          fontSize: 12,
+                          fontSize: 11.5,
                         ),
                       ),
                     ],
@@ -314,12 +358,48 @@ class UndanganPdfGenerator {
     return pdf.save();
   }
 
-  static String _formatDate(DateTime date) {
-    const months = [
-      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
-    ];
+  /// Helper untuk Aligned Row dengan Tanda Titik Dua (:) Sejajar Presisi
+  static pw.Widget _buildAlignedRow(String label, String value, {double labelWidth = 65}) {
+    return pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.SizedBox(
+          width: labelWidth,
+          child: pw.Text(label, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10)),
+        ),
+        pw.SizedBox(
+          width: 12,
+          child: pw.Text(':', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10)),
+        ),
+        pw.Flexible(
+          child: pw.Text(value, style: const pw.TextStyle(fontSize: 10)),
+        ),
+      ],
+    );
+  }
+
+  static const List<String> _romanMonths = [
+    'I', 'II', 'III', 'IV', 'V', 'VI',
+    'VII', 'VIII', 'IX', 'X', 'XI', 'XII',
+  ];
+
+  static const List<String> _days = [
+    'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'
+  ];
+
+  static const List<String> _months = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+  ];
+
+  static String _formatFullDate(DateTime date) {
     final local = date.toLocal();
-    return '${local.day} ${months[local.month - 1]} ${local.year}';
+    return '${local.day} ${_months[local.month - 1]} ${local.year}';
+  }
+
+  static String _formatDayAndDate(DateTime date) {
+    final local = date.toLocal();
+    final dayName = _days[local.weekday - 1];
+    return '$dayName, ${local.day} ${_months[local.month - 1]} ${local.year}';
   }
 }

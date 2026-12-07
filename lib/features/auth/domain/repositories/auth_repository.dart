@@ -28,6 +28,20 @@ abstract class AuthRepository {
   /// Simpan token FCM perangkat ke profil user.
   Future<void> saveFcmToken(String token);
 
+  /// Ubah profil user (nama, telepon, alamat).
+  Future<void> updateProfile({
+    required String uid,
+    required String name,
+    required String phone,
+    required String address,
+  });
+
+  /// Ubah kata sandi akun aktif.
+  Future<void> updatePassword({
+    required String oldPassword,
+    required String newPassword,
+  });
+
   /// Akhiri sesi.
   Future<void> logout();
 }

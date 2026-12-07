@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../features/auth/domain/entities/user_entity.dart';
+import '../features/auth/providers/auth_providers.dart';
 import '../main.dart';
 import '../theme/app_theme.dart';
 
@@ -36,12 +38,22 @@ class _SemuaLayananBottomSheetState extends ConsumerState<SemuaLayananBottomShee
 
   @override
   Widget build(BuildContext context) {
-    final role = ref.watch(activeRoleProvider);
+    final user = ref.watch(authStateProvider).valueOrNull;
+    final simulatedRole = ref.watch(activeRoleProvider);
+    final role = (user?.role == UserRole.superAdmin && simulatedRole != 'Jamaah')
+        ? simulatedRole
+        : (user?.displayRole ?? simulatedRole);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final isSuperAdmin = role == 'Super Admin';
-    final isKetua = role == 'Ketua' || isSuperAdmin;
-    final isPengurus = role == 'Pengurus' || role == 'Sekretaris' || role == 'Bendahara' || isKetua;
+    final isSuperAdmin = user != null
+        ? (user.role == UserRole.superAdmin && role == 'Super Admin')
+        : role == 'Super Admin';
+    final isKetua = user != null
+        ? canAccessRoute('/ketua', user) && (role != 'Jamaah' && role != 'Pengurus' && role != 'Bendahara' && role != 'Sekretaris')
+        : (role == 'Ketua' || isSuperAdmin);
+    final isPengurus = user != null
+        ? canAccessRoute('/agenda', user) && (user.role != UserRole.superAdmin || role != 'Jamaah')
+        : (role == 'Pengurus' || role == 'Sekretaris' || role == 'Bendahara' || isKetua);
 
     // Categorized Modules per Owner Specification
     final List<Map<String, dynamic>> groups = [
@@ -50,14 +62,15 @@ class _SemuaLayananBottomSheetState extends ConsumerState<SemuaLayananBottomShee
         'icon': Icons.event_available_rounded,
         'items': [
           {'label': 'Kegiatan', 'icon': Icons.calendar_month_rounded, 'route': '/kegiatan', 'color': AppColors.emeraldPrimary, 'visible': true},
-          {'label': 'Agenda', 'icon': Icons.event_note_rounded, 'route': '/agenda', 'color': Colors.teal, 'visible': isPengurus},
+          {'label': 'Musyawarah', 'icon': Icons.how_to_vote_rounded, 'route': '/polling', 'color': Colors.teal, 'visible': true},
+          {'label': 'Agenda', 'icon': Icons.event_note_rounded, 'route': '/agenda', 'color': Colors.teal.shade700, 'visible': isPengurus},
         ],
       },
       {
         'title': 'GRUP 2 • KOMUNITAS',
         'icon': Icons.groups_rounded,
         'items': [
-          {'label': 'Data Jamaah', 'icon': Icons.groups_rounded, 'route': '/jamaah', 'color': Colors.teal.shade700, 'visible': isPengurus},
+          {'label': 'Data Jamaah', 'icon': Icons.groups_rounded, 'route': '/jamaah', 'color': Colors.teal.shade700, 'visible': true},
           {'label': 'Pengurus', 'icon': Icons.admin_panel_settings_rounded, 'route': '/pengurus', 'color': Colors.deepOrange, 'visible': isPengurus},
           {'label': 'Asatidzah', 'icon': Icons.record_voice_over_rounded, 'route': '/ustadz', 'color': AppColors.greenSecondary, 'visible': true},
           {'label': 'Struktur Org.', 'icon': Icons.account_tree_rounded, 'route': '/struktur', 'color': Colors.indigo, 'visible': true},
@@ -69,13 +82,14 @@ class _SemuaLayananBottomSheetState extends ConsumerState<SemuaLayananBottomShee
         'items': [
           {'label': 'Kas Majelis', 'icon': Icons.account_balance_wallet_rounded, 'route': '/kas-donasi', 'color': Colors.amber.shade700, 'visible': true},
           {'label': 'Program Donasi', 'icon': Icons.volunteer_activism_rounded, 'route': '/kas-donasi', 'color': Colors.pinkAccent, 'visible': true},
-          {'label': 'Lap. Keuangan', 'icon': Icons.bar_chart_rounded, 'route': '/laporan', 'color': Colors.lightBlue, 'visible': isPengurus},
+          {'label': 'Lap. Keuangan', 'icon': Icons.bar_chart_rounded, 'route': '/laporan', 'color': Colors.lightBlue, 'visible': true},
         ],
       },
       {
         'title': 'GRUP 4 • MEDIA',
         'icon': Icons.perm_media_rounded,
         'items': [
+          {'label': 'Al-Qur\'an', 'icon': Icons.menu_book_rounded, 'route': '/quran', 'color': AppColors.emeraldPrimary, 'visible': true},
           {'label': 'Pustaka Hadits', 'icon': Icons.menu_book_rounded, 'route': '/hadits', 'color': AppColors.goldLuxury, 'visible': true},
           {'label': 'Galeri Foto', 'icon': Icons.photo_library_rounded, 'route': '/galeri', 'color': Colors.purple, 'visible': true},
           {'label': 'Pengumuman', 'icon': Icons.campaign_rounded, 'route': '/pengumuman', 'color': Colors.orange, 'visible': true},
@@ -94,6 +108,10 @@ class _SemuaLayananBottomSheetState extends ConsumerState<SemuaLayananBottomShee
         ],
       },
     ];
+
+    final screenWidth = MediaQuery.of(context).size.width;
+    final gridCols = screenWidth > 600 ? 6 : (screenWidth < 360 ? 3 : 4);
+    final gridAspect = screenWidth < 360 ? 0.9 : 0.84;
 
     return DraggableScrollableSheet(
       initialChildSize: 0.88,
@@ -245,11 +263,11 @@ class _SemuaLayananBottomSheetState extends ConsumerState<SemuaLayananBottomShee
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           itemCount: visibleItems.length,
-                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 4,
+                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: gridCols,
                             crossAxisSpacing: 10,
                             mainAxisSpacing: 12,
-                            childAspectRatio: 0.84,
+                            childAspectRatio: gridAspect,
                           ),
                           itemBuilder: (context, i) {
                             final item = visibleItems[i];

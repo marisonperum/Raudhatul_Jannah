@@ -9,15 +9,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../core/constants/app_config.dart';
+import '../core/services/orphan_protection_service.dart';
 import '../features/agenda/providers/agenda_providers.dart' show canManageContent;
 import '../features/auth/domain/entities/user_entity.dart';
 import '../features/auth/providers/auth_providers.dart';
 import '../features/beranda/providers/beranda_providers.dart' show formatRupiah;
 import '../features/donasi/domain/entities/donation_entities.dart';
+import '../features/donasi/pages/donation_export_bottom_sheet.dart';
 import '../features/donasi/pages/donation_form_page.dart';
 import '../features/donasi/pages/donation_program_form_page.dart';
 import '../features/donasi/providers/donasi_providers.dart';
 import '../features/kas/domain/entities/cash_entity.dart';
+import '../features/kas/pages/kas_export_bottom_sheet.dart';
 import '../features/kas/pages/kas_form_page.dart';
 import '../features/kas/providers/kas_providers.dart';
 import '../services/cloudinary_service.dart';
@@ -101,192 +105,182 @@ class _KasDonasiScreenState extends ConsumerState<KasDonasiScreen>
 
   @override
   Widget build(BuildContext context) {
+    final user = ref.watch(authStateProvider).valueOrNull;
+    final summaryAsync = ref.watch(cashSummaryProvider);
+    final summary = summaryAsync.valueOrNull;
+
     return Scaffold(
-      body: Column(
-        children: [
-          AnimatedBuilder(
-            animation: _tabController,
-            builder: (context, _) =>
-                _HeaderSection(tabController: _tabController),
-          ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: const [_KasTab(), _DonasiTab()],
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      body: NestedScrollView(
+        headerSliverBuilder: (context, innerBoxIsScrolled) {
+          return [
+            // 1. PINNED APP BAR (Clean, non-overlapping header bar)
+            SliverAppBar(
+              pinned: true,
+              floating: true,
+              snap: true,
+              backgroundColor: const Color(0xFF063D36),
+              surfaceTintColor: Colors.transparent,
+              elevation: innerBoxIsScrolled ? 2 : 0,
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 22),
+                onPressed: () => smartBack(context),
+              ),
+              title: Text(
+                'Kas Majelis & Donasi',
+                style: GoogleFonts.poppins(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
+              ),
+              actions: [
+                Container(
+                  margin: const EdgeInsets.only(right: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppColors.goldLuxury.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Text(
+                    'Transparan',
+                    style: GoogleFonts.inter(
+                      color: AppColors.goldSoft,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                AnimatedBuilder(
+                  animation: _tabController,
+                  builder: (context, _) {
+                    final isKasTab = _tabController.index == 0;
+                    final bisaTambah = isKasTab ? canManageCash(user) : canManageContent(user);
+
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isKasTab)
+                          IconButton(
+                            tooltip: 'Export Laporan Kas (PDF & Excel)',
+                            onPressed: () async {
+                              try {
+                                final transactions = await ref.read(cashListProvider.future);
+                                if (context.mounted) {
+                                  KasExportBottomSheet.show(context, transactions);
+                                }
+                              } catch (_) {
+                                if (context.mounted) {
+                                  KasExportBottomSheet.show(context, const []);
+                                }
+                              }
+                            },
+                            icon: const Icon(Icons.file_download_rounded, color: AppColors.goldSoft, size: 22),
+                          ),
+                        if (bisaTambah)
+                          IconButton(
+                            tooltip: isKasTab ? 'Tambah Transaksi' : 'Tambah Program Donasi',
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => isKasTab
+                                      ? const KasFormPage()
+                                      : const DonationProgramFormPage(),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.add_rounded, color: Colors.white, size: 24),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ],
             ),
-          ),
-        ],
+
+            // 2. SLIVER TO BOX ADAPTER FOR KAS CARD (Seamless Deep Emerald Theme)
+            SliverToBoxAdapter(
+              child: Container(
+                color: const Color(0xFF063D36),
+                padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
+                child: _KasCardPremium(summaryAsync: summaryAsync, summary: summary),
+              ),
+            ),
+
+            // 3. PINNED TABBAR SLIVER (Seamless Deep Emerald with curved bottom)
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _StickyTabBarDelegate(
+                height: 48.0,
+                child: Container(
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF063D36),
+                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black26,
+                        blurRadius: 10,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: TabBar(
+                    controller: _tabController,
+                    indicatorColor: AppColors.goldLuxury,
+                    indicatorWeight: 3.5,
+                    indicatorSize: TabBarIndicatorSize.label,
+                    labelColor: AppColors.goldSoft,
+                    unselectedLabelColor: Colors.white70,
+                    labelStyle: GoogleFonts.poppins(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    unselectedLabelStyle: GoogleFonts.poppins(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    tabs: const [
+                      Tab(text: 'Kas Majelis'),
+                      Tab(text: 'Program Donasi'),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ];
+        },
+        body: TabBarView(
+          controller: _tabController,
+          children: const [_KasTab(), _DonasiTab()],
+        ),
       ),
     );
   }
 }
 
-// ----------------------------------------------------------------------------
-// HEADER — gradient emerald-gold + kartu saldo kas (dari cashSummaryProvider)
-// ----------------------------------------------------------------------------
-class _HeaderSection extends ConsumerWidget {
-  const _HeaderSection({required this.tabController});
+class _StickyTabBarDelegate extends SliverPersistentHeaderDelegate {
+  final Widget child;
+  final double height;
 
-  final TabController tabController;
+  _StickyTabBarDelegate({required this.child, this.height = 44.0});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final summaryAsync = ref.watch(cashSummaryProvider);
-    final summary = summaryAsync.valueOrNull;
-    final user = ref.watch(authStateProvider).valueOrNull;
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return SizedBox.expand(child: child);
+  }
 
-    final isKasTab = tabController.index == 0;
-    final bisaTambah =
-        isKasTab ? canManageCash(user) : canManageContent(user);
+  @override
+  double get maxExtent => height;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 48, 20, 0),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.emeraldDark,
-            AppColors.emeraldPrimary,
-            AppColors.greenSecondary,
-          ],
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-                onPressed: () => smartBack(context),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Kas Majelis & Donasi',
-                  style: GoogleFonts.poppins(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: AppColors.goldLuxury.withValues(alpha: 0.4),
-                  ),
-                ),
-                child: Text(
-                  'Keuangan Transparan',
-                  style: GoogleFonts.inter(
-                    color: AppColors.goldSoft,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (bisaTambah)
-                IconButton(
-                  tooltip:
-                      isKasTab ? 'Tambah Transaksi' : 'Tambah Program Donasi',
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => isKasTab
-                            ? const KasFormPage()
-                            : const DonationProgramFormPage(),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.add_rounded,
-                      color: Colors.white, size: 26),
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          // Saldo Kas Utama Card inside Header
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: AppColors.goldLuxury.withValues(alpha: 0.5),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'SALDO KAS MAJELIS AKTIF',
-                  style: GoogleFonts.inter(
-                    color: AppColors.goldSoft,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  summaryAsync.isLoading
-                      ? 'Memuat...'
-                      : formatRupiah(summary?.balance ?? 0),
-                  style: GoogleFonts.poppins(
-                    color: Colors.white,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _StatMiniBox(
-                        label: 'Pemasukan / Terverifikasi',
-                        value: formatRupiah(summary?.income ?? 0),
-                        color: AppColors.success,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _StatMiniBox(
-                        label: 'Pengeluaran / Terverifikasi',
-                        value: formatRupiah(summary?.expense ?? 0),
-                        color: AppColors.warning,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          TabBar(
-            controller: tabController,
-            indicatorColor: AppColors.goldLuxury,
-            indicatorWeight: 3,
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white70,
-            labelStyle: GoogleFonts.poppins(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-            ),
-            unselectedLabelStyle: GoogleFonts.poppins(fontSize: 14),
-            tabs: const [
-              Tab(text: 'Kas'),
-              Tab(text: 'Donasi'),
-            ],
-          ),
-        ],
-      ),
-    );
+  @override
+  double get minExtent => height;
+
+  @override
+  bool shouldRebuild(covariant _StickyTabBarDelegate oldDelegate) {
+    return oldDelegate.child != child || oldDelegate.height != height;
   }
 }
 
@@ -853,18 +847,43 @@ class _DonasiTab extends ConsumerWidget {
   }
 }
 
-class _ProgramCard extends StatelessWidget {
+class _ProgramCard extends ConsumerWidget {
   const _ProgramCard({required this.program, required this.onTap});
 
   final DonationProgram program;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return Card(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final donationsAsync = ref.watch(donationsByProgramProvider(program.id));
+    final verifiedDonations = donationsAsync.valueOrNull?.where((d) => d.isVerified).toList() ?? [];
+
+    final actualCollected = verifiedDonations.fold<double>(0, (sum, d) => sum + d.amount);
+    final displayCollected = actualCollected > 0 ? actualCollected : program.collectedAmount;
+    final target = program.targetAmount > 0 ? program.targetAmount : 1.0;
+    final progress = (displayCollected / target).clamp(0.0, 1.0);
+    final progressPercent = (progress * 100).round();
+
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: AppColors.goldLuxury.withValues(alpha: 0.4),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         child: Padding(
           padding: const EdgeInsets.all(18),
           child: Column(
@@ -873,14 +892,47 @@ class _ProgramCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(
-                      program.title,
-                      style: GoogleFonts.poppins(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          AppColors.emeraldPrimary.withValues(alpha: 0.2),
+                          AppColors.goldLuxury.withValues(alpha: 0.15),
+                        ],
                       ),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.goldLuxury.withValues(alpha: 0.4), width: 1),
+                    ),
+                    child: const Icon(
+                      Icons.volunteer_activism_rounded,
+                      color: AppColors.emeraldPrimary,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          program.title,
+                          style: GoogleFonts.poppins(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? Colors.white : AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Program Infaq & Sedekah Majelis',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10.5,
+                            color: AppColors.textSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -891,55 +943,100 @@ class _ProgramCard extends StatelessWidget {
                 ],
               ),
               if (program.description.isNotEmpty) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 10),
                 Text(
                   program.description,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12.5,
                     color: AppColors.textSecondary,
+                    height: 1.4,
                   ),
                 ),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    '${program.progressPercent}%',
-                    style: GoogleFonts.poppins(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.goldLuxury,
-                    ),
+                  Row(
+                    children: [
+                      const Icon(Icons.trending_up_rounded, color: AppColors.goldLuxury, size: 16),
+                      const SizedBox(width: 4),
+                      Text(
+                        '$progressPercent% Terkumpul',
+                        style: GoogleFonts.poppins(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.goldLuxury,
+                        ),
+                      ),
+                    ],
                   ),
                   Text(
-                    'Ketuk untuk detail',
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
+                    'Detail & Infaq →',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.emeraldPrimary,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
                 child: LinearProgressIndicator(
-                  value: program.progress,
+                  value: progress,
                   minHeight: 10,
-                  backgroundColor: const Color(0xFFE2E8F0),
+                  backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
                   valueColor: const AlwaysStoppedAnimation<Color>(
                     AppColors.goldLuxury,
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                '${formatRupiah(program.collectedAmount)} terkumpul dari '
-                '${formatRupiah(program.targetAmount)}',
-                style: GoogleFonts.inter(fontSize: 13),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.goldLuxury.withValues(alpha: 0.25)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Dana Terkumpul',
+                          style: GoogleFonts.plusJakartaSans(fontSize: 10, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          formatRupiah(displayCollected),
+                          style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.emeraldPrimary),
+                        ),
+                      ],
+                    ),
+                    Container(width: 1, height: 26, color: Colors.grey.withValues(alpha: 0.3)),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          'Target Dana',
+                          style: GoogleFonts.plusJakartaSans(fontSize: 10, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          formatRupiah(program.targetAmount),
+                          style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.goldLuxury),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -1001,6 +1098,17 @@ class _ProgramDetailSheet extends ConsumerWidget {
                     label: DonationProgram.labelOfStatus(program.status),
                     color: _programStatusColor(program.status),
                   ),
+                  const SizedBox(width: 6),
+                  IconButton(
+                    icon: const Icon(Icons.file_download_outlined, size: 20, color: AppColors.emeraldPrimary),
+                    tooltip: 'Export Laporan Donasi (PDF & Excel)',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    onPressed: () async {
+                      final donations = ref.read(donationsByProgramProvider(program.id)).valueOrNull ?? const [];
+                      DonationExportBottomSheet.show(context, program, donations);
+                    },
+                  ),
                   if (canManageContent(user)) ...[
                     const SizedBox(width: 6),
                     IconButton(
@@ -1025,14 +1133,48 @@ class _ProgramDetailSheet extends ConsumerWidget {
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       onPressed: () async {
-                        final ok = await _confirmAction(
-                          context,
-                          title: 'Hapus Program Donasi?',
-                          message: 'Program "${program.title}" akan dihapus permanen.',
-                          confirmLabel: 'Hapus',
-                          confirmColor: AppColors.danger,
+                        final counts = await OrphanProtectionService.getDependencyCounts(
+                          parentCollectionId: AppConfig.colDonationPrograms,
+                          parentId: program.id,
                         );
+                        final totalDonations = counts['Donasi'] ?? 0;
+
+                        if (!context.mounted) return;
+
+                        final ok = await showDialog<bool>(
+                          context: context,
+                          builder: (dialogContext) => AlertDialog(
+                            title: Text('Hapus Program Donasi?', style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
+                            content: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Program "${program.title}" akan dihapus.', style: GoogleFonts.inter()),
+                                const SizedBox(height: 12),
+                                Text('Data yang masih terhubung:', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+                                const SizedBox(height: 4),
+                                Text('• Donasi: $totalDonations', style: GoogleFonts.inter(color: totalDonations > 0 ? AppColors.danger : AppColors.textPrimary, fontWeight: FontWeight.w700)),
+                                const SizedBox(height: 12),
+                                Text(totalDonations > 0 ? 'Peringatan: Program tidak dapat dihapus karena masih memiliki riwayat donasi aktif.' : 'Lanjutkan penghapusan?', style: GoogleFonts.inter(fontSize: 12)),
+                              ],
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(dialogContext).pop(false),
+                                child: Text('Batal', style: GoogleFonts.inter()),
+                              ),
+                              if (totalDonations == 0)
+                                FilledButton(
+                                  style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+                                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                                  child: Text('Hapus', style: GoogleFonts.inter()),
+                                ),
+                            ],
+                          ),
+                        ) ?? false;
+
                         if (!ok) return;
+
                         try {
                           await ref.read(donationRepositoryProvider).deleteProgram(program.id);
                           ref.invalidate(donationProgramsProvider);
@@ -1481,46 +1623,7 @@ class _DonationTile extends ConsumerWidget {
 // ----------------------------------------------------------------------------
 // WIDGET BERSAMA & HELPER
 // ----------------------------------------------------------------------------
-class _StatMiniBox extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color color;
 
-  const _StatMiniBox({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: GoogleFonts.inter(color: AppColors.goldSoft, fontSize: 11),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: GoogleFonts.poppins(
-              color: color,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 class _MonthBar extends StatelessWidget {
   final String month;
@@ -2128,6 +2231,213 @@ class _CashDetailSheet extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _KasCardPremium extends StatelessWidget {
+  const _KasCardPremium({required this.summaryAsync, required this.summary});
+
+  final AsyncValue<CashSummary> summaryAsync;
+  final CashSummary? summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final income = summary?.income ?? 0;
+    final expense = summary?.expense ?? 0;
+    final balance = summary?.balance ?? 0;
+    final utilization = income > 0 ? ((expense / income) * 100).clamp(0, 100).toStringAsFixed(0) : '0';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF094D42),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFD4A652).withValues(alpha: 0.6),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD4A652).withValues(alpha: 0.25),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFFD4A652).withValues(alpha: 0.5)),
+                    ),
+                    child: const Icon(
+                      Icons.account_balance_wallet_rounded,
+                      color: Color(0xFFF7E8C2),
+                      size: 12,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    'SALDO KAS SAAT INI',
+                    style: GoogleFonts.inter(
+                      color: const Color(0xFFF7E8C2),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.25),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFD4A652).withValues(alpha: 0.3)),
+                ),
+                child: Text(
+                  '📊 $utilization% Tersalurkan',
+                  style: GoogleFonts.plusJakartaSans(
+                    color: const Color(0xFFF7E8C2),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          summaryAsync.isLoading
+              ? Text('Memuat...', style: GoogleFonts.poppins(color: Colors.white70, fontSize: 18, fontWeight: FontWeight.w700))
+              : AnimatedCurrencyText(
+                  value: balance,
+                  style: GoogleFonts.poppins(
+                    color: Colors.white,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _StatMiniBoxPremium(
+                  label: 'Pemasukan',
+                  value: income,
+                  color: const Color(0xFF4ADE80),
+                  icon: Icons.arrow_upward_rounded,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _StatMiniBoxPremium(
+                  label: 'Pengeluaran',
+                  value: expense,
+                  color: const Color(0xFFF87171),
+                  icon: Icons.arrow_downward_rounded,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatMiniBoxPremium extends StatelessWidget {
+  final String label;
+  final double value;
+  final Color color;
+  final IconData icon;
+
+  const _StatMiniBoxPremium({
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.22),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: color, size: 10),
+              const SizedBox(width: 3),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    color: const Color(0xFFF7E8C2).withValues(alpha: 0.9),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 1),
+          AnimatedCurrencyText(
+            value: value,
+            style: GoogleFonts.poppins(
+              color: color,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class AnimatedCurrencyText extends StatelessWidget {
+  final double value;
+  final TextStyle style;
+  final Duration duration;
+
+  const AnimatedCurrencyText({
+    super.key,
+    required this.value,
+    required this.style,
+    this.duration = const Duration(milliseconds: 850),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: value),
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      builder: (context, animatedValue, child) {
+        return Text(
+          formatRupiah(animatedValue),
+          style: style,
+        );
+      },
     );
   }
 }

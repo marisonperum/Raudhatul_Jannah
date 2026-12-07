@@ -135,8 +135,6 @@ class _GalleryUploadPageState extends ConsumerState<GalleryUploadPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: AppColors.emeraldPrimary,
-        foregroundColor: Colors.white,
         title: Text(
           'Unggah Foto ke Album',
           style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
@@ -249,8 +247,8 @@ class _GalleryUploadPageState extends ConsumerState<GalleryUploadPage> {
                               color: AppColors.emeraldPrimary),
                           const SizedBox(height: 16),
                           Text('Mengunggah foto...',
-                              style:
-                                  GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+                              style: GoogleFonts.poppins(
+                                  fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ),

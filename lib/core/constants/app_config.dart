@@ -29,6 +29,9 @@ class AppConfig {
   static const String colInventaris = 'inventaris';
   static const String colEventRegistrations = 'event_registrations';
   static const String colHadits = 'hadiths';
+  static const String colPolls = 'polls';
+  static const String colPollOptions = 'poll_options';
+  static const String colPollVotes = 'poll_votes';
 
   // --- Cloudinary -----------------------------------------------------------
   static const String cloudinaryCloudName = 'sthjgs5o';

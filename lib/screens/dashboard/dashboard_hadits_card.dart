@@ -1,11 +1,9 @@
 // ============================================================================
-// DASHBOARD — SECTION: HADITS HARIAN (Footer Card Islami Elegan)
-// Hadits berganti otomatis setiap hari + Fitur Salin/Bagikan & Pustaka Appwrite.
+// DASHBOARD — SECTION: HADITS HARIAN (Hero Card Islami Elegan with Favorite & Share)
 // ============================================================================
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../features/hadits/providers/hadits_providers.dart';
@@ -74,12 +72,41 @@ class DashboardHaditsCard extends ConsumerStatefulWidget {
   ConsumerState<DashboardHaditsCard> createState() => _DashboardHaditsCardState();
 }
 
-class _DashboardHaditsCardState extends ConsumerState<DashboardHaditsCard> {
+class _DashboardHaditsCardState extends ConsumerState<DashboardHaditsCard>
+    with SingleTickerProviderStateMixin {
   int _manualOffset = 0;
+  bool _isFavorite = false;
+
+  late final AnimationController _animController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 400),
+  );
+
+  late final Animation<double> _fadeAnim = CurvedAnimation(
+    parent: _animController,
+    curve: Curves.easeInOut,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _animController.forward();
+  }
+
+  @override
+  void dispose() {
+    _animController.dispose();
+    super.dispose();
+  }
 
   void _nextHadits(int totalItems) {
-    setState(() {
-      _manualOffset = (_manualOffset + 1) % totalItems;
+    _animController.reverse().then((_) {
+      if (!mounted) return;
+      setState(() {
+        _manualOffset = (_manualOffset + 1) % totalItems;
+        _isFavorite = false;
+      });
+      _animController.forward();
     });
   }
 
@@ -114,7 +141,6 @@ class _DashboardHaditsCardState extends ConsumerState<DashboardHaditsCard> {
   Widget build(BuildContext context) {
     final haditsAsync = ref.watch(haditsListProvider);
 
-    // Gabungkan data remote Appwrite dengan data lokal jika ada
     final List<HaditsModel> availableList = haditsAsync.maybeWhen(
       data: (remoteList) {
         if (remoteList.isEmpty) return DashboardHaditsCard._localHaditsList;
@@ -126,7 +152,6 @@ class _DashboardHaditsCardState extends ConsumerState<DashboardHaditsCard> {
                 ))
             .toList();
 
-        // Tambahkan hadits lokal yang belum ada di remote
         for (final local in DashboardHaditsCard._localHaditsList) {
           if (!combined.any((item) =>
               item.narrator.toLowerCase() == local.narrator.toLowerCase())) {
@@ -147,20 +172,24 @@ class _DashboardHaditsCardState extends ConsumerState<DashboardHaditsCard> {
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [AppColors.emeraldDark, AppColors.emeraldPrimary],
+          colors: [
+            Color(0xFF032520),
+            AppColors.emeraldDark,
+            AppColors.emeraldPrimary,
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(28),
         border: Border.all(
           color: AppColors.goldLuxury,
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.emeraldDark.withValues(alpha: 0.25),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+            color: AppColors.emeraldDark.withValues(alpha: 0.3),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -168,20 +197,20 @@ class _DashboardHaditsCardState extends ConsumerState<DashboardHaditsCard> {
         color: Colors.transparent,
         child: InkWell(
           onTap: () => _nextHadits(availableList.length),
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(28),
           child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    InkWell(
-                      onTap: () => context.push('/hadits'),
-                      borderRadius: BorderRadius.circular(10),
-                      child: Row(
+            padding: const EdgeInsets.all(22),
+            child: FadeTransition(
+              opacity: _fadeAnim,
+              child: Column(
+                children: [
+                  // Top Bar: Title & Action Buttons (Bookmark, Favorite, Share/Copy)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
                         children: [
-                          const Icon(Icons.auto_awesome_rounded,
+                          const Icon(Icons.bookmark_added_rounded,
                               color: AppColors.goldLuxury, size: 16),
                           const SizedBox(width: 8),
                           Text(
@@ -193,128 +222,128 @@ class _DashboardHaditsCardState extends ConsumerState<DashboardHaditsCard> {
                               letterSpacing: 1.2,
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          const Icon(Icons.chevron_right_rounded,
-                              color: AppColors.goldLuxury, size: 14),
                         ],
                       ),
-                    ),
-                    Row(
-                      children: [
-                        InkWell(
-                          onTap: () => context.push('/hadits'),
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                            margin: const EdgeInsets.only(right: 6),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.menu_book_rounded,
-                                    color: AppColors.goldSoft, size: 12),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'Pustaka',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    color: AppColors.goldSoft,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
+                      Row(
+                        children: [
+                          // Favorite Button
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: 'Simpan ke Favorit',
+                            onPressed: () {
+                              setState(() => _isFavorite = !_isFavorite);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    _isFavorite
+                                        ? 'Ditambahkan ke Hadits Favorit'
+                                        : 'Dihapus dari Hadits Favorit',
+                                    style: GoogleFonts.poppins(fontSize: 12),
                                   ),
+                                  duration: const Duration(milliseconds: 1500),
+                                  behavior: SnackBarBehavior.floating,
+                                  backgroundColor: AppColors.emeraldDark,
                                 ),
-                              ],
+                              );
+                            },
+                            icon: Icon(
+                              _isFavorite
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              color: _isFavorite ? Colors.redAccent : AppColors.goldSoft,
+                              size: 20,
                             ),
+                          ),
+                          // Copy / Share Button
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: 'Salin Hadits',
+                            onPressed: () => _copyHadits(
+                              current.arabic,
+                              current.translation,
+                              current.narrator,
+                            ),
+                            icon: const Icon(
+                              Icons.share_rounded,
+                              color: AppColors.goldSoft,
+                              size: 20,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Arabic Text
+                  Text(
+                    current.arabic,
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.amiri(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      height: 1.7,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Translation
+                  Text(
+                    current.translation,
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: Colors.white.withValues(alpha: 0.95),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      fontStyle: FontStyle.italic,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Narrator & Tap Hint
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.3),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppColors.goldLuxury.withValues(alpha: 0.4),
                           ),
                         ),
-                        InkWell(
-                          onTap: () => _copyHadits(
-                            current.arabic,
-                            current.translation,
-                            current.narrator,
+                        child: Text(
+                          current.narrator,
+                          style: GoogleFonts.plusJakartaSans(
+                            color: AppColors.goldSoft,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
                           ),
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.copy_rounded,
-                                    color: AppColors.goldSoft, size: 12),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'Salin',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    color: AppColors.goldSoft,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                // Teks Arab
-                Text(
-                  current.arabic,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.amiri(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    height: 1.7,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                // Terjemahan Bahasa Indonesia
-                Text(
-                  current.translation,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.plusJakartaSans(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    fontStyle: FontStyle.italic,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: AppColors.goldLuxury.withValues(alpha: 0.4),
                         ),
                       ),
-                      child: Text(
-                        current.narrator,
-                        style: GoogleFonts.plusJakartaSans(
-                          color: AppColors.goldSoft,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      Row(
+                        children: [
+                          Text(
+                            'Ketuk untuk ganti',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: Colors.white60,
+                              fontSize: 10.5,
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.refresh_rounded,
+                              color: Colors.white60, size: 12),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

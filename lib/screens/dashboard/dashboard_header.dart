@@ -1,8 +1,3 @@
-// ============================================================================
-// DASHBOARD — SECTION 1: HEADER ISLAMI PREMIUM
-// (tanggal berjalan + alamat profil majelis, jadwal imsakiyah & sholat,
-//  tema & logout, kartu profil dengan tombol mode administrator)
-// ============================================================================
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,7 +10,6 @@ import '../../features/beranda/providers/beranda_providers.dart';
 import '../../main.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/majelis_logo_widget.dart';
-import 'dashboard_prayer_times_card.dart';
 
 class DashboardHeader extends ConsumerWidget {
   const DashboardHeader({super.key});
@@ -25,53 +19,61 @@ class DashboardHeader extends ConsumerWidget {
     final user = ref.watch(authStateProvider).valueOrNull;
     final profile = ref.watch(majelisProfileProvider).valueOrNull;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final topPadding = MediaQuery.of(context).padding.top;
 
     final todayLabel = DateFormat('EEEE, dd MMMM yyyy', 'id_ID')
         .format(DateTime.now());
     final address = profile?.address ?? '';
-    final dateLabel =
-        address.isEmpty ? todayLabel : '$todayLabel • $address';
+    final dateLabel = address.isEmpty ? todayLabel : '$todayLabel • $address';
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 46, 18, 24),
+      padding: EdgeInsets.fromLTRB(20, topPadding + 14, 20, 22),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
+            Color(0xFF021B18),
+            Color(0xFF04302A),
             AppColors.emeraldDark,
             AppColors.emeraldPrimary,
-            AppColors.greenSecondary,
           ],
         ),
         borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(32),
-          bottomRight: Radius.circular(32),
+          bottomLeft: Radius.circular(36),
+          bottomRight: Radius.circular(36),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: 20,
+            offset: Offset(0, 10),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top Date & Hijri & Control Bar
+          // Top Bar: Date & Theme/Logout Actions
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Flexible(
                 child: Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.25),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: AppColors.goldLuxury.withValues(alpha: 0.4),
+                      color: AppColors.goldLuxury.withValues(alpha: 0.35),
                     ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(Icons.auto_awesome_rounded,
-                          color: AppColors.goldLuxury, size: 12),
+                          color: AppColors.goldLuxury, size: 13),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
@@ -91,6 +93,16 @@ class DashboardHeader extends ConsumerWidget {
               const SizedBox(width: 8),
               Row(
                 children: [
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Edit Profil Saya',
+                    onPressed: () => context.push('/profil-saya'),
+                    icon: const Icon(
+                      Icons.edit_note_rounded,
+                      color: AppColors.goldSoft,
+                      size: 20,
+                    ),
+                  ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
                     tooltip: 'Ganti Tema',
@@ -144,88 +156,109 @@ class DashboardHeader extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
 
-          // Jadwal Imsakiyah & Sholat Card
-          const DashboardPrayerTimesCard(),
-          const SizedBox(height: 14),
-
-          // Profile Card (Foto, Nama, Role, Salam)
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.18),
+          // Optimized Greeting & Profile Card (Primary Focus: Ketuk untuk Buka Profil Saya)
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: AppColors.goldLuxury.withValues(alpha: 0.35),
-              ),
-            ),
-            child: Row(
-              children: [
-                const MajelisLogoWidget(
-                  size: 52,
-                  backgroundColor: Colors.white,
-                  borderColor: AppColors.goldLuxury,
+              onTap: () => context.push('/profil'),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: AppColors.goldLuxury.withValues(alpha: 0.4),
+                    width: 1.2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.goldLuxury.withValues(alpha: 0.08),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "ASSALAMU'ALAIKUM,",
-                        style: GoogleFonts.plusJakartaSans(
-                          color: AppColors.goldSoft,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        user?.name ?? 'Jamaah',
-                        style: GoogleFonts.poppins(
-                          color: Colors.white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.goldLuxury,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          'Role: ${user?.displayRole ?? 'Jamaah'}',
-                          style: GoogleFonts.plusJakartaSans(
-                            color: Colors.black87,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
+                child: Row(
+                  children: [
+                    const MajelisLogoWidget(
+                      size: 56,
+                      borderRadius: 28,
+                      backgroundColor: Colors.white,
+                      borderColor: AppColors.goldLuxury,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                "ASSALAMU'ALAIKUM",
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: AppColors.goldSoft,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              const Icon(Icons.arrow_forward_ios_rounded,
+                                  color: AppColors.goldSoft, size: 10),
+                            ],
                           ),
+                          const SizedBox(height: 2),
+                          Text(
+                            user?.name ?? 'Jamaah Majelis',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: AppColors.goldLuxury,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              user?.displayRole ?? 'Jamaah',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: Colors.black87,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Admin Mode Button
+                    if (user != null && user.role != UserRole.jamaah)
+                      IconButton(
+                        tooltip: 'Mode Administrator',
+                        onPressed: () => context.push(adminHomeFor(user)),
+                        style: IconButton.styleFrom(
+                          side: const BorderSide(color: AppColors.goldLuxury),
+                          backgroundColor: Colors.white.withValues(alpha: 0.14),
+                        ),
+                        icon: const Icon(
+                          Icons.admin_panel_settings_rounded,
+                          color: AppColors.goldSoft,
+                          size: 24,
                         ),
                       ),
-                    ],
-                  ),
+                  ],
                 ),
-                // Tombol Mode Administrator — hanya pengurus/ketua/super admin.
-                if (user != null && user.role != UserRole.jamaah)
-                  IconButton(
-                    tooltip: 'Masuk Mode Administrator',
-                    onPressed: () => context.push(adminHomeFor(user)),
-                    style: IconButton.styleFrom(
-                      side: const BorderSide(color: AppColors.goldLuxury),
-                      backgroundColor: Colors.white.withValues(alpha: 0.12),
-                    ),
-                    icon: const Icon(
-                      Icons.admin_panel_settings_rounded,
-                      color: AppColors.goldSoft,
-                      size: 26,
-                    ),
-                  ),
-              ],
+              ),
             ),
           ),
         ],

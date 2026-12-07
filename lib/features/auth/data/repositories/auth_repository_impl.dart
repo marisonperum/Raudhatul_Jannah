@@ -4,9 +4,7 @@
 import 'package:appwrite/appwrite.dart';
 import 'package:appwrite/models.dart' as models;
 
-import '../../../../core/constants/app_config.dart';
 import '../../../../core/error/failure.dart';
-import '../../../../services/appwrite_service.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../data_sources/auth_remote_data_source.dart';
@@ -100,10 +98,56 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> saveFcmToken(String token) async {
-    final account = await _remote.currentAccount();
-    final row = await _remote.findProfile(account.$id);
-    if (row == null) return;
-    await _remote.updateFcmToken(profileRowId: row.$id, token: token);
+    await _remote.updateFcmToken(token: token);
+  }
+
+  @override
+  Future<void> updateProfile({
+    required String uid,
+    required String name,
+    required String phone,
+    required String address,
+  }) async {
+    try {
+      await _remote.updateUserProfile(
+        uid: uid,
+        name: name,
+        phone: phone,
+        address: address,
+      );
+    } on AppwriteException catch (e) {
+      throw ServerFailure(
+        e.message ?? 'Gagal memperbarui profil pengguna.',
+        code: e.type,
+      );
+    }
+  }
+
+  @override
+  Future<void> updatePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    try {
+      await _remote.updatePassword(
+        oldPassword: oldPassword,
+        newPassword: newPassword,
+      );
+    } on AppwriteException catch (e) {
+      if (e.code == 401) {
+        throw const AuthFailure('Kata sandi lama tidak sesuai.');
+      }
+      if (e.code == 400) {
+        throw AuthFailure(
+          e.message ?? 'Kata sandi baru tidak memenuhi syarat.',
+          code: e.type,
+        );
+      }
+      throw ServerFailure(
+        e.message ?? 'Gagal memperbarui kata sandi.',
+        code: e.type,
+      );
+    }
   }
 
   Future<UserEntity> _fetchProfile() async {
@@ -126,19 +170,6 @@ class AuthRepositoryImpl implements AuthRepository {
         isSekretaris: false,
         status: UserStatus.pending,
       );
-    }
-
-    // Auto-sync email if missing in row data
-    final rowEmail = (row.data['email'] ?? '').toString();
-    if (rowEmail.isEmpty && account.email.isNotEmpty) {
-      try {
-        await TablesDB(AppwriteService.client).updateRow(
-          databaseId: AppConfig.appwriteDatabaseId,
-          tableId: AppConfig.colUserProfiles,
-          rowId: row.$id,
-          data: {'email': account.email},
-        );
-      } catch (_) {}
     }
 
     return UserProfileModel.fromRow(account.email, row.data);

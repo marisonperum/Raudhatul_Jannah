@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/agenda/providers/kegiatan_kajian_providers.dart';
-import '../features/agenda/providers/agenda_providers.dart' show canManageContent;
+import '../features/agenda/providers/agenda_providers.dart'
+    show canManageContent;
 import '../features/auth/providers/auth_providers.dart';
 import '../features/beranda/providers/beranda_providers.dart';
 import '../features/donasi/providers/donasi_providers.dart';
@@ -10,6 +11,7 @@ import '../features/galeri/providers/galeri_providers.dart';
 import '../features/jamaah/providers/jamaah_providers.dart';
 import '../features/kas/providers/kas_providers.dart' hide cashSummaryProvider;
 import '../features/manajemen_user/providers/manajemen_user_providers.dart';
+import '../features/polling/presentation/providers/poll_providers_v2.dart';
 import '../widgets/app_bottom_nav_bar.dart';
 import 'dashboard/dashboard_agenda_terdekat.dart';
 import 'dashboard/dashboard_galeri_section.dart';
@@ -18,11 +20,13 @@ import 'dashboard/dashboard_header.dart';
 import 'dashboard/dashboard_kajian_section.dart';
 import 'dashboard/dashboard_kas_donasi_section.dart';
 import 'dashboard/dashboard_pending_tasks_section.dart';
+import 'dashboard/dashboard_featured_poll_section.dart';
 import 'dashboard/dashboard_pengumuman_section.dart';
+import 'dashboard/dashboard_prayer_times_card.dart';
 import 'dashboard/dashboard_quick_menu.dart';
+import 'dashboard/dashboard_struktur_section.dart';
 
-/// Komposer halaman dashboard: mengambil data dari provider lalu
-/// meneruskannya ke widget section di folder `dashboard/`.
+/// Komposer halaman dashboard: Mengatur urutan prioritas konten dan penempatan akses cepat di bawah jadwal sholat
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
@@ -41,11 +45,7 @@ class DashboardScreen extends ConsumerWidget {
         ref.watch(latestAnnouncementsProvider).valueOrNull ?? const [];
     final donation = ref.watch(activeDonationProgramProvider).valueOrNull;
     final cash = ref.watch(cashSummaryProvider).valueOrNull;
-    // Kartu agenda terdekat: pengurus ke atas dibawa ke panel kelola,
-    // jamaah dan pengunjung publik ke daftar kegiatan.
-    final agendaRoute = canManage
-        ? '/agenda'
-        : '/kegiatan';
+    final agendaRoute = canManage ? '/agenda' : '/kegiatan';
 
     return Scaffold(
       bottomNavigationBar: const AppBottomNavBar(currentIndex: 0),
@@ -65,6 +65,7 @@ class DashboardScreen extends ConsumerWidget {
             ref.invalidate(cashListProvider);
             ref.invalidate(donationsByProgramProvider(''));
           }
+          await ref.read(pollNotifierV2Provider.notifier).fetchPolls();
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -73,65 +74,84 @@ class DashboardScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // ==============================================================
-              // SECTION 1: HEADER ISLAMI PREMIUM
+              // HEADER ISLAMI PREMIUM (Greeting & User Role)
               // ==============================================================
               const DashboardHeader(),
 
-              // Content Body Padding
+              // Content Body Padding (Priority Ordered)
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 20, 18, 0),
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // ========================================================
-                    // SECTION 0: TUGAS PENDING PENGURUS (Kartu Alert Verifikasi)
+                    // 1. JADWAL SHOLAT CARD (Top Priority)
+                    // ========================================================
+                    const DashboardPrayerTimesCard(),
+                    const SizedBox(height: 14),
+
+                    // ========================================================
+                    // 2. AKSES CEPAT HARIAN (Dipindah tepat di bawah jadwal sholat)
+                    // ========================================================
+                    const DashboardQuickMenu(),
+                    const SizedBox(height: 14),
+
+                    // ========================================================
+                    // 3. KARTU VERIFIKASI PENGURUS (Compact Pending Tasks)
                     // ========================================================
                     const DashboardPendingTasksSection(),
+                    const SizedBox(height: 14),
 
                     // ========================================================
-                    // SECTION 2: KAS & DONASI (Di atas menu)
+                    // 4. MUSYAWARAH AKTIF (Featured Poll)
                     // ========================================================
-                    DashboardKasDonasiSection(
-                      cash: cash,
-                      donation: donation,
-                    ),
-                    const SizedBox(height: 20),
+                    const DashboardFeaturedPollSection(),
+                    const SizedBox(height: 14),
 
                     // ========================================================
-                    // SECTION 3: AGENDA TERDEKAT (Di atas menu)
+                    // 5. AGENDA TERDEKAT
                     // ========================================================
                     DashboardAgendaTerdekat(
                       event: nearestEvent,
                       openRoute: agendaRoute,
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 14),
 
                     // ========================================================
-                    // SECTION 4: QUICK ACTION TERPENTING (6 Menu Utama)
-                    // ========================================================
-                    const DashboardQuickMenu(),
-                    const SizedBox(height: 20),
-
-                    // ========================================================
-                    // SECTION 5: PENGUMUMAN PENTING (Maksimal 3)
+                    // 6. PENGUMUMAN PENTING
                     // ========================================================
                     DashboardPengumumanSection(announcements: announcements),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 14),
 
                     // ========================================================
-                    // SECTION 6: KAJIAN DIGITAL TERBARU (Video, Audio, PDF)
+                    // 7. KAJIAN TERBARU (Video, Audio, PDF)
                     // ========================================================
                     const DashboardKajianSection(),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 14),
 
                     // ========================================================
-                    // SECTION 7: GALERI KEGIATAN TERBARU (Preview 3-5 Foto)
+                    // 8. DONASI & INFAQ
+                    // ========================================================
+                    DashboardKasDonasiSection(
+                      cash: cash,
+                      donation: donation,
+                    ),
+                    const SizedBox(height: 14),
+
+                    // ========================================================
+                    // 9. STRUKTUR PIMPINAN MAJELIS
+                    // ========================================================
+                    const DashboardStrukturSection(),
+                    const SizedBox(height: 14),
+
+                    // ========================================================
+                    // 10. GALERI KEGIATAN
                     // ========================================================
                     const DashboardGaleriSection(),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 18),
 
                     // ========================================================
-                    // SECTION 9: HADITS HARIAN (Footer Card Islami Elegan)
+                    // HADITS HARIAN (Hero Footer Card with Favorite & Share)
                     // ========================================================
                     const DashboardHaditsCard(),
                   ],

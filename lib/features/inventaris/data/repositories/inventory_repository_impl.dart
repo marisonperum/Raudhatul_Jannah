@@ -6,6 +6,8 @@ import 'package:appwrite/models.dart' as models;
 
 import '../../../../core/constants/app_config.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/services/dependency_type.dart';
+import '../../../../core/services/orphan_protection_service.dart';
 import '../../../../services/appwrite_service.dart';
 import '../../domain/entities/inventory_entity.dart';
 import '../../domain/repositories/inventory_repository.dart';
@@ -139,6 +141,14 @@ class InventoryRepositoryImpl implements InventoryRepository {
   @override
   Future<void> deleteItem(String id) async {
     try {
+      final counts = await OrphanProtectionService.getDependencyCountsByType(
+        type: DependencyType.inventory,
+        parentId: id,
+      );
+      if (counts.values.any((c) => c > 0)) {
+        throw ServerFailure('Inventaris masih memiliki data terhubung. Batalkan penghapusan.');
+      }
+
       await _tables.deleteRow(
         databaseId: AppConfig.appwriteDatabaseId,
         tableId: AppConfig.colInventaris,
@@ -149,6 +159,9 @@ class InventoryRepositoryImpl implements InventoryRepository {
         e.message ?? 'Gagal menghapus data inventaris.',
         code: e.type,
       );
+    } catch (e) {
+      if (e is ServerFailure) rethrow;
+      throw ServerFailure('Gagal menghapus data inventaris: $e');
     }
   }
 

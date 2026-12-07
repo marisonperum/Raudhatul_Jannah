@@ -96,12 +96,10 @@ class _HaditsFormPageState extends ConsumerState<HaditsFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Tambah Hadits Baru',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-        ),
+        title: const Text('Tambah Hadits Baru'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => smartBack(context),
@@ -116,11 +114,7 @@ class _HaditsFormPageState extends ConsumerState<HaditsFormPage> {
             children: [
               Text(
                 'Teks Arab Hadits',
-                style: GoogleFonts.plusJakartaSans(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                  color: AppColors.textPrimary,
-                ),
+                style: theme.textTheme.titleSmall,
               ),
               const SizedBox(height: 6),
               TextFormField(
@@ -130,13 +124,7 @@ class _HaditsFormPageState extends ConsumerState<HaditsFormPage> {
                 style: GoogleFonts.amiri(fontSize: 18, height: 1.6),
                 decoration: InputDecoration(
                   hintText: 'اكتب النص العربي هنا...',
-                  hintStyle: GoogleFonts.amiri(fontSize: 16, color: Colors.grey),
-                  filled: true,
-                  fillColor: AppColors.emeraldPrimary.withValues(alpha: 0.04),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
-                  ),
+                  hintStyle: GoogleFonts.amiri(fontSize: 16),
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
@@ -149,25 +137,15 @@ class _HaditsFormPageState extends ConsumerState<HaditsFormPage> {
 
               Text(
                 'Terjemahan Bahasa Indonesia',
-                style: GoogleFonts.plusJakartaSans(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                  color: AppColors.textPrimary,
-                ),
+                style: theme.textTheme.titleSmall,
               ),
               const SizedBox(height: 6),
               TextFormField(
                 controller: _translationController,
                 maxLines: 4,
-                style: GoogleFonts.plusJakartaSans(fontSize: 13),
-                decoration: InputDecoration(
+                style: theme.textTheme.bodyMedium,
+                decoration: const InputDecoration(
                   hintText: 'Masukkan arti / terjemahan hadits...',
-                  filled: true,
-                  fillColor: AppColors.emeraldPrimary.withValues(alpha: 0.04),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
-                  ),
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
@@ -180,25 +158,17 @@ class _HaditsFormPageState extends ConsumerState<HaditsFormPage> {
 
               Text(
                 'Perawi / Sumber Hadits',
-                style: GoogleFonts.plusJakartaSans(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                  color: AppColors.textPrimary,
-                ),
+                style: theme.textTheme.titleSmall,
               ),
               const SizedBox(height: 6),
               TextFormField(
                 controller: _narratorController,
-                style: GoogleFonts.plusJakartaSans(fontSize: 13),
+                style: theme.textTheme.bodyMedium,
                 decoration: InputDecoration(
                   hintText: 'Contoh: HR. Bukhari No. 1234 atau HR. Muslim',
-                  prefixIcon: const Icon(Icons.bookmark_outline_rounded,
-                      color: AppColors.emeraldPrimary),
-                  filled: true,
-                  fillColor: AppColors.emeraldPrimary.withValues(alpha: 0.04),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
+                  prefixIcon: Icon(
+                    Icons.bookmark_outline_rounded,
+                    color: theme.colorScheme.primary,
                   ),
                 ),
                 validator: (val) {
@@ -224,20 +194,9 @@ class _HaditsFormPageState extends ConsumerState<HaditsFormPage> {
                             color: Colors.white,
                           ),
                         )
-                      : const Icon(Icons.save_rounded, color: Colors.white),
+                      : const Icon(Icons.save_rounded),
                   label: Text(
                     _isLoading ? 'Menyimpan...' : 'Simpan ke Pustaka',
-                    style: GoogleFonts.poppins(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                      color: Colors.white,
-                    ),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.emeraldPrimary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
                   ),
                 ),
               ),

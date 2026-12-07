@@ -18,4 +18,7 @@ abstract class ManajemenUserRepository {
 
   /// Ubah status user: 'aktif' | 'nonaktif' (setujui/tolak pendaftaran).
   Future<void> setStatus({required String userId, required String status});
+
+  /// Set status soft delete / hidden (is_hidden = true/false).
+  Future<void> setHiddenStatus({required String userId, required bool isHidden});
 }

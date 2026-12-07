@@ -1,5 +1,5 @@
 // ============================================================================
-// IMPLEMENTASI REPOSITORY JAMAAH — data layer (read-only via TablesDB)
+// IMPLEMENTASI REPOSITORY JAMAAH & SDM — data layer (TablesDB)
 // ============================================================================
 import 'package:appwrite/appwrite.dart';
 import 'package:appwrite/models.dart' as models;
@@ -23,15 +23,17 @@ class JamaahRepositoryImpl implements JamaahRepository {
         databaseId: AppConfig.appwriteDatabaseId,
         tableId: AppConfig.colUserProfiles,
         queries: [
-          Query.equal('role', 'jamaah'),
           Query.orderDesc('created_at'),
-          Query.limit(200),
+          Query.limit(500),
         ],
       );
-      return result.rows.map(_fromRow).toList();
+      final members = result.rows.map(_fromRow).toList();
+      // Smart Sorting berdasarkan rangking hierarki jabatan SDM
+      members.sort((a, b) => a.hierarchyRank.compareTo(b.hierarchyRank));
+      return members;
     } on AppwriteException catch (e) {
       throw ServerFailure(
-        e.message ?? 'Gagal memuat daftar jamaah.',
+        e.message ?? 'Gagal memuat daftar SDM majelis.',
         code: e.type,
       );
     }
@@ -44,13 +46,28 @@ class JamaahRepositoryImpl implements JamaahRepository {
     if (createdAtRaw is String) {
       parsedDate = DateTime.tryParse(createdAtRaw);
     }
+
+    final roleStr = (d['role'] ?? d['user_role'] ?? 'jamaah').toString();
+    final subRoleStr = d['sub_role'] as String?;
+    final isBendahara = (d['is_bendahara'] as bool? ?? false) || subRoleStr == 'bendahara';
+    final isSekretaris = (d['is_sekretaris'] as bool? ?? false) || subRoleStr == 'sekretaris';
+    final isHidden = d['is_hidden'] as bool? ?? false;
+    final positionStr = (d['position'] ?? d['jabatan'] ?? '').toString();
+
     return JamaahMember(
       rowId: row.$id,
       userId: (d['user_id'] ?? '').toString(),
       name: (d['name'] ?? '').toString(),
-      status: (d['status'] ?? 'pending').toString(),
+      status: (d['status'] ?? 'aktif').toString(),
+      role: roleStr,
+      subRole: subRoleStr,
+      isBendahara: isBendahara,
+      isSekretaris: isSekretaris,
+      isHidden: isHidden,
+      position: positionStr,
       email: (d['email'] ?? '').toString(),
       phone: (d['phone'] ?? '').toString(),
+      address: (d['address'] ?? '').toString(),
       createdAt: parsedDate,
     );
   }

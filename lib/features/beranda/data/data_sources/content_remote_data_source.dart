@@ -55,4 +55,15 @@ class ContentRemoteDataSource {
       data: data,
     );
   }
+
+  Future<void> deleteRow({
+    required String tableId,
+    required String rowId,
+  }) async {
+    await _tables.deleteRow(
+      databaseId: AppConfig.appwriteDatabaseId,
+      tableId: tableId,
+      rowId: rowId,
+    );
+  }
 }

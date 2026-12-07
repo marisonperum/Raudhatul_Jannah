@@ -91,8 +91,9 @@ void main() {
       expect(canAccessRoute('/super-admin', user(UserRole.superAdmin)), isTrue);
     });
 
-    test('pengurus boleh membuka kas-donasi', () {
+    test('pengurus dan jamaah boleh membuka kas-donasi', () {
       expect(canAccessRoute('/kas-donasi', user(UserRole.pengurus)), isTrue);
+      expect(canAccessRoute('/kas-donasi', user(UserRole.jamaah)), isTrue);
     });
 
     test('rute umum terbuka untuk semua peran', () {

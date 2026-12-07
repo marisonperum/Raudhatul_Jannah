@@ -16,7 +16,8 @@ class DashboardStatistikSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final jamaahCount = ref.watch(jamaahListProvider).valueOrNull?.length;
+    final jamaahList = ref.watch(jamaahListProvider).valueOrNull;
+    final jamaahCount = jamaahList?.where((j) => !j.isHidden).length;
     final kegiatanCount = ref.watch(kegiatanListProvider).valueOrNull?.length;
     final kajianCount = ref.watch(kajianListProvider).valueOrNull?.length;
     final galeriCount = ref.watch(galleryListProvider).valueOrNull?.length;

@@ -6,6 +6,8 @@ import 'package:appwrite/models.dart' as models;
 
 import '../../../../core/constants/app_config.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/services/dependency_type.dart';
+import '../../../../core/services/orphan_protection_service.dart';
 import '../../../../services/appwrite_service.dart';
 import '../../domain/entities/album_entity.dart';
 import '../../domain/repositories/album_repository.dart';
@@ -112,6 +114,15 @@ class AlbumRepositoryImpl implements AlbumRepository {
   @override
   Future<void> deleteAlbum(String id) async {
     try {
+      final counts = await OrphanProtectionService.getDependencyCountsByType(
+        type: DependencyType.album,
+        parentId: id,
+      );
+      final totalItems = counts['Foto Galeri'] ?? 0;
+      if (totalItems > 0) {
+        throw ServerFailure('Album masih memiliki foto/galeri terhubung ($totalItems item). Batalkan penghapusan.');
+      }
+
       await _tables.deleteRow(
         databaseId: AppConfig.appwriteDatabaseId,
         tableId: AppConfig.colAlbums,
@@ -122,6 +133,9 @@ class AlbumRepositoryImpl implements AlbumRepository {
         e.message ?? 'Gagal menghapus album.',
         code: e.type,
       );
+    } catch (e) {
+      if (e is ServerFailure) rethrow;
+      throw ServerFailure('Gagal menghapus album: $e');
     }
   }
 

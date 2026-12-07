@@ -42,7 +42,6 @@ class DashboardPendingTasksSection extends ConsumerWidget {
     }
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 22),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [

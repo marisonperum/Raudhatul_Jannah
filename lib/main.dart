@@ -14,6 +14,7 @@ import 'features/auth/providers/auth_providers.dart';
 import 'features/notifikasi/providers/notification_providers.dart';
 import 'features/pengumuman/domain/entities/pengumuman_entity.dart';
 import 'features/pengumuman/pages/pengumuman_form_page.dart';
+import 'features/polling/presentation/pages/poll_list_page_v2.dart';
 import 'services/fcm_service.dart';
 import 'services/local_storage_service.dart';
 import 'theme/app_theme.dart';
@@ -43,7 +44,13 @@ import 'screens/ustadz_screen.dart';
 import 'screens/agenda_screen.dart';
 import 'screens/struktur_screen.dart';
 import 'screens/hadits_screen.dart';
+import 'screens/notification_debug_screen.dart';
+import 'screens/data_dependency_inspector_screen.dart';
 import 'features/hadits/pages/hadits_form_page.dart';
+import 'features/quran/pages/quran_home_page.dart';
+import 'features/quran/pages/surah_detail_page.dart';
+import 'features/quran/pages/tajwid_guide_page.dart';
+import 'features/quran/pages/quran_about_page.dart';
 
 final themeModeProvider = StateProvider<ThemeMode>((ref) {
   // Pulihkan pilihan tema tersimpan (fallback: terang, sesuai perilaku lama).
@@ -99,11 +106,10 @@ String adminHomeFor(UserEntity user) {
 /// Rute khusus panel administrasi dan peran yang boleh mengaksesnya.
 /// Rute di luar peta ini terbuka untuk semua yang sudah login aktif.
 const Map<String, Set<UserRole>> adminRoutes = {
+  '/debug-notification': {UserRole.superAdmin},
   '/super-admin': {UserRole.superAdmin},
   '/ketua': {UserRole.ketua, UserRole.pengurus, UserRole.superAdmin},
-  '/kas-donasi': {UserRole.pengurus, UserRole.ketua, UserRole.superAdmin},
   '/pengurus': {UserRole.pengurus, UserRole.ketua, UserRole.superAdmin},
-  '/jamaah': {UserRole.pengurus, UserRole.ketua, UserRole.superAdmin},
   '/agenda': {UserRole.pengurus, UserRole.ketua, UserRole.superAdmin},
   '/inventaris': {UserRole.pengurus, UserRole.ketua, UserRole.superAdmin},
   '/manajemen-user': {
@@ -242,6 +248,33 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const KegiatanScreen(),
       ),
       GoRoute(
+        path: '/quran',
+        builder: (context, state) => const QuranHomePage(),
+      ),
+      GoRoute(
+        path: '/quran/surah',
+        builder: (context, state) {
+          final surahStr = state.uri.queryParameters['surah'];
+          final juzStr = state.uri.queryParameters['juz'];
+          final startStr = state.uri.queryParameters['start'] ?? '1';
+          final endStr = state.uri.queryParameters['end'] ?? '0';
+          return SurahDetailPage(
+            surahNumber: surahStr != null ? int.tryParse(surahStr) : null,
+            juzNumber: juzStr != null ? int.tryParse(juzStr) : null,
+            initialVerse: int.tryParse(startStr) ?? 1,
+            endVerse: int.tryParse(endStr) ?? 0,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/quran/tajwid-guide',
+        builder: (context, state) => const TajwidGuidePage(),
+      ),
+      GoRoute(
+        path: '/quran/about',
+        builder: (context, state) => const QuranAboutPage(),
+      ),
+      GoRoute(
         path: '/jamaah',
         builder: (context, state) => const JamaahScreen(),
       ),
@@ -252,6 +285,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/profil',
         builder: (context, state) => const ProfilScreen(),
+      ),
+      GoRoute(
+        path: '/profil-saya',
+        builder: (context, state) => const BackExitGuard(child: ProfilSayaScreen()),
       ),
       GoRoute(
         path: '/notifikasi',
@@ -308,6 +345,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/hadits-form',
         builder: (context, state) => const HaditsFormPage(),
+      ),
+      GoRoute(
+        path: '/debug-notification',
+        builder: (context, state) => const BackExitGuard(child: NotificationDebugScreen()),
+      ),
+      GoRoute(
+        path: '/dependency-inspector',
+        builder: (context, state) => const BackExitGuard(child: DataDependencyInspectorScreen()),
+      ),
+      GoRoute(
+        path: '/polling',
+        builder: (context, state) => const PollListPageV2(),
       ),
     ],
   );

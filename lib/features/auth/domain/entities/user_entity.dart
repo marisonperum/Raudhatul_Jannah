@@ -12,10 +12,12 @@ class UserEntity {
   final String email;
   final String address;
   final String phone;
+  final String photoUrl;
   final UserRole role;
   final bool isBendahara;
   final bool isSekretaris;
   final UserStatus status;
+  final DateTime? createdAt;
 
   const UserEntity({
     required this.uid,
@@ -23,10 +25,12 @@ class UserEntity {
     required this.email,
     this.address = '',
     this.phone = '',
+    this.photoUrl = '',
     required this.role,
     required this.isBendahara,
     required this.isSekretaris,
     required this.status,
+    this.createdAt,
   });
 
   bool get isActive => status == UserStatus.aktif;

@@ -36,7 +36,6 @@ class PrayerTimesEntity {
         ('Isya', isya),
       ];
 
-  /// Menentukan nama waktu sholat terdekat yang akan datang berdasarkan jam saat ini.
   String getNextPrayerName() {
     final now = DateTime.now();
     final currentMinutes = now.hour * 60 + now.minute;
@@ -52,7 +51,6 @@ class PrayerTimesEntity {
         }
       }
     }
-    // Jika waktu saat ini sudah melewati Isya, sholat berikutnya adalah Imsak besok
     return 'Imsak';
   }
 }
@@ -62,7 +60,6 @@ final prayerTimesProvider = FutureProvider.autoDispose<PrayerTimesEntity>((ref) 
   double? lng;
   String locationName = 'Waktu Lokal';
 
-  // 1. Coba ambil koordinat via Geolocator
   try {
     bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (serviceEnabled) {
@@ -79,11 +76,8 @@ final prayerTimesProvider = FutureProvider.autoDispose<PrayerTimesEntity>((ref) 
         locationName = 'GPS Aktif';
       }
     }
-  } catch (_) {
-    // Apabila GPS belum siap / error
-  }
+  } catch (_) {}
 
-  // 2. Tentukan URI API AlAdhan
   Uri url;
   if (lat != null && lng != null) {
     url = Uri.parse('https://api.aladhan.com/v1/timings?latitude=$lat&longitude=$lng&method=5');
@@ -195,71 +189,105 @@ class _DashboardPrayerTimesCardState extends ConsumerState<DashboardPrayerTimesC
   @override
   Widget build(BuildContext context) {
     final prayerAsync = ref.watch(prayerTimesProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.22),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: AppColors.goldLuxury.withValues(alpha: 0.3),
+        gradient: LinearGradient(
+          colors: isDark
+              ? [const Color(0xFF0C2923), const Color(0xFF133E36)]
+              : [const Color(0xFF07473E), const Color(0xFF0A5E52)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: AppColors.goldLuxury.withValues(alpha: 0.5),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.emeraldDark.withValues(alpha: 0.25),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Header Widget
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(Icons.access_time_filled_rounded,
-                      color: AppColors.goldLuxury, size: 14),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Jadwal Imsakiyah & Sholat',
-                    style: GoogleFonts.plusJakartaSans(
-                      color: AppColors.goldSoft,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-              prayerAsync.maybeWhen(
-                data: (times) => Row(
+              Expanded(
+                child: Row(
                   children: [
-                    const Icon(Icons.location_on_rounded,
-                        color: AppColors.goldLuxury, size: 11),
-                    const SizedBox(width: 3),
-                    Text(
-                      times.locationName,
-                      style: GoogleFonts.plusJakartaSans(
-                        color: Colors.white70,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: AppColors.goldLuxury.withValues(alpha: 0.2),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.access_time_filled_rounded,
+                          color: AppColors.goldSoft, size: 14),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'JADWAL IMSAKIYAH & SHOLAT',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          color: AppColors.goldSoft,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                        ),
                       ),
                     ),
                   ],
                 ),
-                orElse: () => Text(
-                  'Mendapatkan Lokasi...',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: Colors.white70,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
+              ),
+              const SizedBox(width: 8),
+              prayerAsync.maybeWhen(
+                data: (times) => Flexible(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.location_on_rounded,
+                          color: AppColors.goldSoft, size: 12),
+                      const SizedBox(width: 3),
+                      Flexible(
+                        child: Text(
+                          times.locationName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            color: Colors.white70,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+                orElse: () => const SizedBox.shrink(),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 14),
+
+          // States: Success, Loading (Skeleton), Error (Empty State with Refresh)
           prayerAsync.when(
             data: (times) {
               final nextPrayer = times.getNextPrayerName();
 
               return SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.start,
                   children: times.list.map((item) {
@@ -270,16 +298,26 @@ class _DashboardPrayerTimesCardState extends ConsumerState<DashboardPrayerTimesC
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 300),
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
                           color: isNext
                               ? AppColors.goldLuxury.withValues(alpha: 0.25)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(10),
+                              : Colors.white.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: isNext ? AppColors.goldLuxury : Colors.transparent,
-                            width: 1,
+                            color: isNext
+                                ? AppColors.goldLuxury
+                                : Colors.white.withValues(alpha: 0.15),
+                            width: isNext ? 1.5 : 1,
                           ),
+                          boxShadow: isNext
+                              ? [
+                                  BoxShadow(
+                                    color: AppColors.goldLuxury.withValues(alpha: 0.2),
+                                    blurRadius: 8,
+                                  ),
+                                ]
+                              : [],
                         ),
                         child: Column(
                           children: [
@@ -287,25 +325,26 @@ class _DashboardPrayerTimesCardState extends ConsumerState<DashboardPrayerTimesC
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (isNext) ...[
-                                  const Icon(Icons.star_rounded, color: AppColors.goldLuxury, size: 9),
-                                  const SizedBox(width: 2),
+                                  const Icon(Icons.star_rounded,
+                                      color: AppColors.goldSoft, size: 10),
+                                  const SizedBox(width: 3),
                                 ],
                                 Text(
                                   name,
                                   style: GoogleFonts.plusJakartaSans(
                                     color: isNext ? AppColors.goldSoft : Colors.white70,
-                                    fontSize: 10,
-                                    fontWeight: isNext ? FontWeight.w800 : FontWeight.w700,
+                                    fontSize: 11.5,
+                                    fontWeight: isNext ? FontWeight.w800 : FontWeight.w600,
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 4),
                             Text(
                               time,
                               style: GoogleFonts.poppins(
-                                color: isNext ? AppColors.goldSoft : Colors.white,
-                                fontSize: 11,
+                                color: isNext ? Colors.white : Colors.white.withValues(alpha: 0.9),
+                                fontSize: 13,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -317,46 +356,83 @@ class _DashboardPrayerTimesCardState extends ConsumerState<DashboardPrayerTimesC
                 ),
               );
             },
-            loading: () => const Center(
-              child: SizedBox(
-                height: 20,
-                width: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppColors.goldLuxury,
-                ),
-              ),
-            ),
-            error: (_, __) => Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Gagal memuat lokasi GPS',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: Colors.amber.shade200,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                InkWell(
-                  onTap: () => ref.invalidate(prayerTimesProvider),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.goldLuxury,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      'Coba Lagi',
-                      style: GoogleFonts.poppins(
-                        color: AppColors.textPrimary,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
+            loading: () => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: List.generate(
+                  6,
+                  (index) => Expanded(
+                    child: Container(
+                      margin: EdgeInsets.only(right: index == 5 ? 0 : 5),
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                     ),
                   ),
                 ),
-              ],
+              ),
+            ),
+            error: (_, __) => Container(
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.3),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.white24),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        const Icon(Icons.location_off_rounded, color: Colors.amberAccent, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Gagal memuat jadwal sholat / GPS',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.plusJakartaSans(
+                              color: Colors.white70,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  InkWell(
+                    onTap: () => ref.invalidate(prayerTimesProvider),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppColors.goldLuxury,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.refresh_rounded, size: 14, color: AppColors.emeraldDark),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Coba Lagi',
+                            style: GoogleFonts.poppins(
+                              color: AppColors.emeraldDark,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

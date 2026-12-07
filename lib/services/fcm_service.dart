@@ -4,6 +4,8 @@
 // AKTIFKAN setelah google-services.json tersimpan di android/app/ dan
 // Firebase.initializeApp() dipanggil di main.dart.
 // ============================================================================
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -12,6 +14,8 @@ import '../core/constants/app_config.dart';
 
 class FcmService {
   FcmService._();
+
+  static StreamSubscription<String>? _tokenRefreshSubscription;
 
   static FirebaseMessaging get _messaging => FirebaseMessaging.instance;
 
@@ -29,7 +33,9 @@ class FcmService {
           settings.authorizationStatus != AuthorizationStatus.provisional) {
         return null;
       }
-      return await _messaging.getToken();
+      final token = await _messaging.getToken();
+      debugPrint('FCM TOKEN: $token');
+      return token;
     } catch (e) {
       debugPrint('FCM token gagal diambil: $e');
       return null;
@@ -54,8 +60,12 @@ class FcmService {
 
   /// Listener perubahan token (rotasi otomatis oleh FCM).
   static void onTokenRefresh(void Function(String token) callback) {
-    if (Firebase.apps.isEmpty) return;
-    FirebaseMessaging.instance.onTokenRefresh.listen(callback);
+    if (Firebase.apps.isEmpty || _tokenRefreshSubscription != null) return;
+    _tokenRefreshSubscription =
+        FirebaseMessaging.instance.onTokenRefresh.listen((token) {
+      debugPrint('FCM REFRESH TOKEN: $token');
+      callback(token);
+    });
   }
 
   /// Handler ketukan notifikasi saat aplikasi di background atau ditutup (terminated).

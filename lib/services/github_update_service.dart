@@ -19,6 +19,37 @@ class GithubUpdateService {
   static const String githubOwner = 'marisonperum';
   static const String githubRepo = 'Raudhatul_Jannah';
 
+  /// Ambil info versi terpasang dan versi rilis terbaru dari GitHub secara dinamis.
+  static Future<Map<String, String>> fetchVersionInfo() async {
+    String currentVersion = '1.0.6';
+    try {
+      final packageInfo = await PackageInfo.fromPlatform();
+      if (packageInfo.version.isNotEmpty) {
+        currentVersion = packageInfo.version;
+      }
+    } catch (_) {}
+
+    String remoteVersion = currentVersion;
+    try {
+      final rawUrl = Uri.parse(
+        'https://raw.githubusercontent.com/$githubOwner/$githubRepo/main/version.json',
+      );
+      final rawResponse = await http.get(rawUrl).timeout(const Duration(seconds: 4));
+      if (rawResponse.statusCode == 200) {
+        final data = jsonDecode(rawResponse.body);
+        final tag = (data['version'] ?? '').toString().replaceAll('v', '').trim();
+        if (tag.isNotEmpty) {
+          remoteVersion = tag;
+        }
+      }
+    } catch (_) {}
+
+    return {
+      'current': currentVersion,
+      'latest': remoteVersion,
+    };
+  }
+
   /// Cek pembaruan dari GitHub Raw version.json (Utama) & REST API (Fallback).
   static Future<void> checkForUpdates(
     BuildContext context, {

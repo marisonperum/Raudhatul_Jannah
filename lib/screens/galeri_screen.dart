@@ -196,16 +196,22 @@ class _GaleriScreenState extends ConsumerState<GaleriScreen> {
                     ),
                   );
                 }
+                final screenWidth = MediaQuery.of(context).size.width;
+                final albumCols =
+                    screenWidth > 600 ? 4 : (screenWidth < 360 ? 2 : 2);
+                final albumAspect = screenWidth < 360
+                    ? 0.78
+                    : (screenWidth > 600 ? 0.95 : 0.82);
+
                 return RefreshIndicator(
                   onRefresh: () async => ref.invalidate(albumsListProvider),
                   child: GridView.builder(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: albumCols,
                       crossAxisSpacing: 14,
                       mainAxisSpacing: 14,
-                      childAspectRatio: 0.82,
+                      childAspectRatio: albumAspect,
                     ),
                     itemCount: albums.length,
                     itemBuilder: (context, index) {
@@ -239,8 +245,8 @@ class _GaleriScreenState extends ConsumerState<GaleriScreen> {
                 );
               },
               loading: () => const Center(
-                child: CircularProgressIndicator(
-                    color: AppColors.emeraldPrimary),
+                child:
+                    CircularProgressIndicator(color: AppColors.emeraldPrimary),
               ),
               error: (err, _) => Center(
                 child: Text(
@@ -415,101 +421,105 @@ class AlbumDetailScreen extends ConsumerWidget {
           insetPadding: const EdgeInsets.all(16),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.poppins(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            album.title,
-                            style: GoogleFonts.inter(
-                              color: AppColors.goldSoft,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (bisaHapus)
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline_rounded,
-                            color: AppColors.danger),
-                        tooltip: 'Hapus foto',
-                        onPressed: () =>
-                            _konfirmasiHapusFoto(context, ref, item, dialogContext),
-                      ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, color: Colors.white),
-                      tooltip: 'Tutup',
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                    ),
-                  ],
-                ),
-              ),
-              Flexible(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
-                    child: InteractiveViewer(
-                      child: CachedNetworkImage(
-                        imageUrl: urlFotoGaleri(item.imageUrl, width: 1200),
-                        fit: BoxFit.contain,
-                        placeholder: (_, __) => const Center(
-                          child: CircularProgressIndicator(
-                            color: AppColors.goldLuxury,
-                          ),
-                        ),
-                        errorWidget: (_, __, ___) => const Center(
-                          child: Icon(
-                            Icons.broken_image_rounded,
-                            size: 56,
-                            color: Colors.white38,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              if (item.uploadedBy.isNotEmpty)
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    'Diunggah oleh ${item.uploadedBy}',
-                    style: GoogleFonts.inter(
-                      color: Colors.white60,
-                      fontSize: 12,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.poppins(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              album.title,
+                              style: GoogleFonts.inter(
+                                color: AppColors.goldSoft,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (bisaHapus)
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline_rounded,
+                              color: AppColors.danger),
+                          tooltip: 'Hapus foto',
+                          onPressed: () => _konfirmasiHapusFoto(
+                              context, ref, item, dialogContext),
+                        ),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded,
+                            color: Colors.white),
+                        tooltip: 'Tutup',
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                      ),
+                    ],
+                  ),
+                ),
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: InteractiveViewer(
+                        child: CachedNetworkImage(
+                          imageUrl: urlFotoGaleri(item.imageUrl, width: 1200),
+                          fit: BoxFit.contain,
+                          placeholder: (_, __) => const Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.goldLuxury,
+                            ),
+                          ),
+                          errorWidget: (_, __, ___) => const Center(
+                            child: Icon(
+                              Icons.broken_image_rounded,
+                              size: 56,
+                              color: Colors.white38,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-            ],
+                if (item.uploadedBy.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'Diunggah oleh ${item.uploadedBy}',
+                      style: GoogleFonts.inter(
+                        color: Colors.white60,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         );
       },
     );
   }
 
-  Future<void> _konfirmasiHapusFoto(
-      BuildContext context, WidgetRef ref, GalleryItem item, BuildContext dialogContext) async {
+  Future<void> _konfirmasiHapusFoto(BuildContext context, WidgetRef ref,
+      GalleryItem item, BuildContext dialogContext) async {
     final messenger = ScaffoldMessenger.of(context);
     final navDialog = Navigator.of(dialogContext);
     final confirmed = await showDialog<bool>(
@@ -564,8 +574,6 @@ class AlbumDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: AppColors.emeraldDark,
-        foregroundColor: Colors.white,
         title: Text(
           album.title,
           style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 18),
@@ -617,27 +625,32 @@ class AlbumDetailScreen extends ConsumerWidget {
                         await Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => GalleryUploadPage(albumId: album.id),
+                            builder: (_) =>
+                                GalleryUploadPage(albumId: album.id),
                           ),
                         );
                         ref.invalidate(galleryByAlbumProvider(album.id));
                       },
                       icon: const Icon(Icons.add_a_photo_rounded),
                       label: Text('Unggah Foto Pertama',
-                          style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
+                          style:
+                              GoogleFonts.poppins(fontWeight: FontWeight.w700)),
                     ),
                   ],
                 ],
               ),
             );
           }
+          final screenWidth = MediaQuery.of(context).size.width;
+          final photoCols = screenWidth > 600 ? 4 : (screenWidth < 360 ? 2 : 2);
+
           return RefreshIndicator(
             onRefresh: () async =>
                 ref.invalidate(galleryByAlbumProvider(album.id)),
             child: GridView.builder(
               padding: const EdgeInsets.all(20),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: photoCols,
                 crossAxisSpacing: 14,
                 mainAxisSpacing: 14,
                 childAspectRatio: 0.88,
@@ -671,8 +684,7 @@ class AlbumDetailScreen extends ConsumerWidget {
                           right: 0,
                           bottom: 0,
                           child: Container(
-                            padding:
-                                const EdgeInsets.fromLTRB(12, 20, 12, 12),
+                            padding: const EdgeInsets.fromLTRB(12, 20, 12, 12),
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 begin: Alignment.topCenter,

@@ -163,7 +163,7 @@ class _KetuaScreenState extends ConsumerState<KetuaScreen> {
 
     final pendingCash = cash.where((t) => t.isPending).toList();
     final pendingDonations =
-        donations.where((d) => d.status == 'menunggu').toList();
+        donations.where((d) => d.isPending).toList();
 
     final saldoText = summary.maybeWhen(
       data: (s) => formatRupiah(s.balance),
@@ -191,7 +191,8 @@ class _KetuaScreenState extends ConsumerState<KetuaScreen> {
         onRefresh: () async {
           ref.invalidate(cashSummaryProvider);
           ref.invalidate(cashListProvider);
-          ref.invalidate(donationsByProgramProvider);
+          ref.invalidate(donationsByProgramProvider(''));
+          ref.invalidate(donationProgramsProvider);
           ref.invalidate(agendaListProvider);
         },
         child: SingleChildScrollView(
@@ -227,29 +228,29 @@ class _KetuaScreenState extends ConsumerState<KetuaScreen> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(
-                          'Panel Ketua & Pengurus',
-                          style: GoogleFonts.poppins(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.25),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: AppColors.goldLuxury.withValues(alpha: 0.4)),
-                        ),
-                        child: Text(
-                          'Eksekutif Majelis',
-                          style: GoogleFonts.inter(
-                            color: AppColors.goldSoft,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Panel Ketua & Pengurus',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.poppins(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              'Eksekutif Majelis',
+                              style: GoogleFonts.inter(
+                                color: AppColors.goldSoft,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -351,30 +352,33 @@ class _KetuaScreenState extends ConsumerState<KetuaScreen> {
 
                   // Verifikasi keanggotaan & pengaturan peran
                   Card(
-                    child: ListTile(
-                      onTap: () => context.push('/manajemen-user'),
-                      leading: CircleAvatar(
-                        backgroundColor:
-                            AppColors.goldLuxury.withValues(alpha: 0.15),
-                        child: const Icon(
-                          Icons.manage_accounts_rounded,
-                          color: AppColors.goldLuxury,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: ListTile(
+                        onTap: () => context.push('/manajemen-user'),
+                        leading: CircleAvatar(
+                          backgroundColor:
+                              AppColors.goldLuxury.withValues(alpha: 0.15),
+                          child: const Icon(
+                            Icons.manage_accounts_rounded,
+                            color: AppColors.goldLuxury,
+                          ),
                         ),
-                      ),
-                      title: Text(
-                        'Verifikasi & Peran Jamaah',
-                        style: GoogleFonts.inter(fontWeight: FontWeight.w700),
-                      ),
-                      subtitle: Text(
-                        'Setujui pendaftar, ubah peran pengurus/ketua',
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          color: isDark
+                        title: Text(
+                          'Verifikasi & Peran Jamaah',
+                          style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          'Setujui pendaftar, ubah peran pengurus/ketua',
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: isDark
                               ? Colors.white60
                               : AppColors.textSecondary,
+                          ),
                         ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
                       ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -437,6 +441,18 @@ class _KetuaScreenState extends ConsumerState<KetuaScreen> {
                         icon: Icons.bar_chart_rounded,
                         route: '/laporan',
                         color: Colors.lightBlue,
+                      ),
+                      const _AdminMenu(
+                        label: 'Pustaka Hadits',
+                        icon: Icons.menu_book_rounded,
+                        route: '/hadits',
+                        color: Colors.brown,
+                      ),
+                      const _AdminMenu(
+                        label: 'Struktur Organisasi',
+                        icon: Icons.account_tree_rounded,
+                        route: '/struktur',
+                        color: AppColors.emeraldPrimary,
                       ),
                       // Panel Super Admin hanya untuk super admin.
                       if (user?.role == UserRole.superAdmin)

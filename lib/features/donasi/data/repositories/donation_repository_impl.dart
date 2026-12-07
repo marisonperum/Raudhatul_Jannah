@@ -9,6 +9,7 @@ import 'package:appwrite/models.dart' as models;
 
 import '../../../../core/constants/app_config.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/services/orphan_protection_service.dart';
 import '../../../../services/appwrite_service.dart';
 import '../../domain/entities/donation_entities.dart';
 import '../../domain/repositories/donation_repository.dart';
@@ -131,6 +132,15 @@ class DonationRepositoryImpl implements DonationRepository {
   @override
   Future<void> deleteProgram(String id) async {
     try {
+      final counts = await OrphanProtectionService.getDependencyCounts(
+        parentCollectionId: AppConfig.colDonationPrograms,
+        parentId: id,
+      );
+      final totalDonations = counts['Donasi'] ?? 0;
+      if (totalDonations > 0) {
+        throw ServerFailure('Program masih memiliki data donasi ($totalDonations donasi terhubung). Batalkan penghapusan.');
+      }
+
       await _tables.deleteRow(
         databaseId: AppConfig.appwriteDatabaseId,
         tableId: AppConfig.colDonationPrograms,
@@ -141,6 +151,9 @@ class DonationRepositoryImpl implements DonationRepository {
         e.message ?? 'Gagal menghapus program donasi.',
         code: e.type,
       );
+    } catch (e) {
+      if (e is ServerFailure) rethrow;
+      throw ServerFailure('Gagal menghapus program: $e');
     }
   }
 
@@ -159,7 +172,7 @@ class DonationRepositoryImpl implements DonationRepository {
       return rows.map(_donationFromRow).toList();
     } on AppwriteException catch (e) {
       throw ServerFailure(
-        e.message ?? 'Gagal memuat riwayat donasi.',
+        e.message ?? 'Gagal memuat daftar donasi.',
         code: e.type,
       );
     }
@@ -209,11 +222,6 @@ class DonationRepositoryImpl implements DonationRepository {
         tableId: AppConfig.colDonations,
         rowId: ID.unique(),
         permissions: [
-          Permission.read(Role.user(createdBy)),
-          Permission.update(Role.user(createdBy)),
-          // Appwrite melarang user memberi permission team yang tidak
-          // diikutinya — team pembuat ditambahkan bila ada. Hak baca
-          // verifikator dijamin lewat read("users") di level koleksi.
           for (final t in creatorTeams) ...[
             Permission.read(Role.team(t)),
             Permission.update(Role.team(t)),
@@ -236,7 +244,7 @@ class DonationRepositoryImpl implements DonationRepository {
       return _donationFromRow(row);
     } on AppwriteException catch (e) {
       throw ServerFailure(
-        e.message ?? 'Gagal menyimpan donasi.',
+        e.message ?? 'Gagal membuat donasi.',
         code: e.type,
       );
     }
@@ -249,9 +257,6 @@ class DonationRepositoryImpl implements DonationRepository {
     required double amount,
     String verifiedBy = '',
   }) async {
-    // Verifikasi dijalankan sisi server (fungsi manage-user) agar pengurus/
-    // ketua dapat memverifikasi donasi buatan siapa pun dan collected_amount
-    // program diperbarui tanpa race condition.
     await _executeDonationAction({
       'donationId': donationId,
       'programId': programId,
@@ -337,6 +342,9 @@ class DonationRepositoryImpl implements DonationRepository {
 
   static Donation _donationFromRow(models.Row row) {
     final d = row.data;
+    final rawStatus = (d['status'] as String?) ??
+        (d['verification_status'] as String?) ??
+        'menunggu';
     return Donation(
       id: row.$id,
       programId: d['program_id'] as String? ?? '',
@@ -344,7 +352,7 @@ class DonationRepositoryImpl implements DonationRepository {
       amount: (d['amount'] as num?)?.toDouble() ?? 0,
       donationDate: DateTime.tryParse(d['donation_date'] as String? ?? '') ??
           DateTime.now().toUtc(),
-      status: d['status'] as String? ?? 'menunggu',
+      status: rawStatus,
       note: d['note'] as String? ?? '',
       createdBy: d['created_by'] as String? ?? '',
       verifiedBy: d['verified_by'] as String? ?? '',

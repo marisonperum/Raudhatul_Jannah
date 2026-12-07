@@ -53,8 +53,9 @@ class DashboardKajianSection extends ConsumerWidget {
             ),
           ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         Card(
+          margin: EdgeInsets.zero,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: kajianAsync.isLoading && kajianList.isEmpty

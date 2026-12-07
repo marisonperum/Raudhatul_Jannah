@@ -196,42 +196,18 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
   InputDecoration _inputDecoration(String label, IconData icon) {
     return InputDecoration(
       labelText: label,
-      labelStyle: GoogleFonts.inter(),
-      prefixIcon: Icon(icon, color: AppColors.emeraldPrimary),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.emeraldPrimary),
-      ),
-      filled: true,
-      fillColor: AppColors.lightBg,
+      prefixIcon: Icon(icon, color: Theme.of(context).colorScheme.primary),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final program = widget.program;
+    final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: AppColors.lightBg,
       appBar: AppBar(
-        backgroundColor: AppColors.emeraldPrimary,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: Text(
-          'Form Donasi',
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.w700,
-            color: Colors.white,
-          ),
-        ),
+        title: const Text('Form Donasi'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -246,12 +222,12 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: AppColors.emeraldPrimary.withValues(alpha: 0.1),
+                        color: theme.colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.volunteer_activism_rounded,
-                        color: AppColors.emeraldPrimary,
+                        color: theme.colorScheme.primary,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -261,19 +237,12 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
                         children: [
                           Text(
                             program.title,
-                            style: GoogleFonts.poppins(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
-                            ),
+                            style: theme.textTheme.titleMedium,
                           ),
                           const SizedBox(height: 2),
                           Text(
                             'Target: ${_formatRupiahShort(program.targetAmount)}',
-                            style: GoogleFonts.inter(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                            ),
+                            style: theme.textTheme.bodySmall,
                           ),
                         ],
                       ),
@@ -293,11 +262,7 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
                     children: [
                       Text(
                         'Data Donatur',
-                        style: GoogleFonts.poppins(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
+                        style: theme.textTheme.titleMedium,
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
@@ -340,7 +305,7 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
                       const SizedBox(height: 14),
                       InkWell(
                         onTap: _pickDate,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(14),
                         child: InputDecorator(
                           decoration: _inputDecoration(
                             'Tanggal Donasi',
@@ -348,10 +313,8 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
                           ),
                           child: Text(
                             _formatDate(_donationDate),
-                            style: GoogleFonts.inter(
-                              fontSize: 14,
+                            style: theme.textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
                             ),
                           ),
                         ),
@@ -370,9 +333,9 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
                       const SizedBox(height: 14),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        secondary: const Icon(
+                        secondary: Icon(
                           Icons.visibility_off_rounded,
-                          color: AppColors.emeraldPrimary,
+                          color: theme.colorScheme.primary,
                         ),
                         title: Text(
                           'Sembunyikan nama saya (Hamba Allah)',
@@ -383,10 +346,9 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
                         ),
                         subtitle: Text(
                           'Nama asli tetap terlihat oleh pengurus & ketua.',
-                          style: GoogleFonts.inter(fontSize: 12),
+                          style: theme.textTheme.bodySmall,
                         ),
                         value: _isAnonymous,
-                        activeThumbColor: AppColors.emeraldPrimary,
                         onChanged: (val) => setState(() => _isAnonymous = val),
                       ),
                       const SizedBox(height: 14),
@@ -401,25 +363,22 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.goldLuxury.withValues(alpha: 0.1),
+                          color: theme.colorScheme.tertiary.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.info_outline_rounded,
                               size: 18,
-                              color: AppColors.goldLuxury,
+                              color: theme.colorScheme.tertiary,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 'Donasi akan diverifikasi pengurus/ketua '
                                 'sebelum masuk ke program.',
-                                style: GoogleFonts.inter(
-                                  fontSize: 12,
-                                  color: AppColors.textSecondary,
-                                ),
+                                style: theme.textTheme.bodySmall,
                               ),
                             ),
                           ],
@@ -442,17 +401,6 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
                               : const Icon(Icons.volunteer_activism_rounded),
                           label: Text(
                             _isSaving ? 'Menyimpan...' : 'Kirim Donasi',
-                            style: GoogleFonts.poppins(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                            ),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.emeraldPrimary,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
                           ),
                           onPressed: _isSaving ? null : _save,
                         ),
@@ -469,9 +417,20 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
   }
 
   static const List<String> _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
-  ];  static String _formatDate(DateTime date) {
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ];
+  static String _formatDate(DateTime date) {
     final day = date.day.toString().padLeft(2, '0');
     return '$day ${_months[date.month - 1]} ${date.year}';
   }
@@ -504,15 +463,16 @@ class _ProofPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return InkWell(
       onTap: onPick,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.lightBg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          color: theme.inputDecorationTheme.fillColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: theme.dividerColor),
         ),
         child: Row(
           children: [
@@ -520,7 +480,7 @@ class _ProofPicker extends StatelessWidget {
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: AppColors.emeraldPrimary.withValues(alpha: 0.1),
+                color: theme.colorScheme.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: file != null
@@ -528,9 +488,9 @@ class _ProofPicker extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                       child: Image.file(file!, fit: BoxFit.cover),
                     )
-                  : const Icon(
+                  : Icon(
                       Icons.photo_camera_rounded,
-                      color: AppColors.emeraldPrimary,
+                      color: theme.colorScheme.primary,
                     ),
             ),
             const SizedBox(width: 12),
@@ -539,10 +499,7 @@ class _ProofPicker extends StatelessWidget {
                 file == null
                     ? 'Foto Bukti Transfer (Opsional)'
                     : 'Foto siap diunggah — ketuk untuk mengganti',
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  color: AppColors.textSecondary,
-                ),
+                style: theme.textTheme.bodySmall?.copyWith(fontSize: 13),
               ),
             ),
             if (onRemove != null)

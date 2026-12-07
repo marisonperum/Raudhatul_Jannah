@@ -14,6 +14,7 @@ class UserProfileItem {
   // Flag kompatibilitas (diturunkan dari subRole saat data baru disimpan).
   final bool isBendahara;
   final bool isSekretaris;
+  final bool isHidden;
   final String status; // pending | aktif | nonaktif
 
   const UserProfileItem({
@@ -24,12 +25,13 @@ class UserProfileItem {
     this.subRole,
     required this.isBendahara,
     required this.isSekretaris,
+    this.isHidden = false,
     required this.status,
   });
 
-  bool get isPending => status == 'pending';
-  bool get isAktif => status == 'aktif';
-  bool get isNonaktif => status == 'nonaktif';
+  bool get isPending => status == 'pending' && !isHidden;
+  bool get isAktif => status == 'aktif' && !isHidden;
+  bool get isNonaktif => status == 'nonaktif' || isHidden;
 
   String get roleLabel {
     switch (role) {
@@ -64,6 +66,7 @@ class UserProfileItem {
   }
 
   String get statusLabel {
+    if (isHidden) return 'Hidden';
     switch (status) {
       case 'aktif':
         return 'Aktif';

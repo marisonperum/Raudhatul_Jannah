@@ -3,7 +3,6 @@
 // ============================================================================
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/error/failure.dart';
 import '../../../theme/app_theme.dart';
@@ -16,10 +15,12 @@ class MajelisProfileFormPage extends ConsumerStatefulWidget {
   final MajelisProfile? profile;
 
   @override
-  ConsumerState<MajelisProfileFormPage> createState() => _MajelisProfileFormPageState();
+  ConsumerState<MajelisProfileFormPage> createState() =>
+      _MajelisProfileFormPageState();
 }
 
-class _MajelisProfileFormPageState extends ConsumerState<MajelisProfileFormPage> {
+class _MajelisProfileFormPageState
+    extends ConsumerState<MajelisProfileFormPage> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _titleController;
   late final TextEditingController _descriptionController;
@@ -33,7 +34,8 @@ class _MajelisProfileFormPageState extends ConsumerState<MajelisProfileFormPage>
   void initState() {
     super.initState();
     final p = widget.profile;
-    _titleController = TextEditingController(text: p?.title ?? "Majelis Ta'lim Raudhatul Jannah");
+    _titleController = TextEditingController(
+        text: p?.title ?? "Majelis Ta'lim Raudhatul Jannah");
     _descriptionController = TextEditingController(text: p?.description ?? '');
     _addressController = TextEditingController(text: p?.address ?? '');
     _phoneController = TextEditingController(text: p?.phone ?? '');
@@ -92,170 +94,84 @@ class _MajelisProfileFormPageState extends ConsumerState<MajelisProfileFormPage>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: AppColors.lightBg,
       appBar: AppBar(
-        backgroundColor: AppColors.emeraldPrimary,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: Text(
-          'Edit Profil Majelis Ta\'lim',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
-        ),
+        title: const Text('Edit Profil Majelis Ta\'lim'),
       ),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Text(
-              'Nama Majelis',
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
+            Text('Nama Majelis', style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
             TextFormField(
               controller: _titleController,
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 hintText: "Contoh: Majelis Ta'lim Raudhatul Jannah",
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
               ),
-              validator: (v) => v == null || v.trim().isEmpty ? 'Nama majelis wajib diisi' : null,
+              validator: (v) => v == null || v.trim().isEmpty
+                  ? 'Nama majelis wajib diisi'
+                  : null,
             ),
             const SizedBox(height: 16),
-            Text(
-              'Visi & Misi / Deskripsi',
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
+            Text('Visi & Misi / Deskripsi', style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
             TextFormField(
               controller: _descriptionController,
               maxLines: 5,
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 hintText: 'Deskripsi, visi, dan misi majelis...',
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
               ),
-              validator: (v) => v == null || v.trim().isEmpty ? 'Deskripsi wajib diisi' : null,
+              validator: (v) => v == null || v.trim().isEmpty
+                  ? 'Deskripsi wajib diisi'
+                  : null,
             ),
             const SizedBox(height: 16),
-            Text(
-              'Alamat Sekretariat',
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
+            Text('Alamat Sekretariat', style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
             TextFormField(
               controller: _addressController,
               maxLines: 2,
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 hintText: 'Alamat lengkap sekretariat...',
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
               ),
-              validator: (v) => v == null || v.trim().isEmpty ? 'Alamat wajib diisi' : null,
+              validator: (v) =>
+                  v == null || v.trim().isEmpty ? 'Alamat wajib diisi' : null,
             ),
             const SizedBox(height: 16),
-            Text(
-              'Nomor Telepon / Kontak',
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
+            Text('Nomor Telepon / Kontak', style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
             TextFormField(
               controller: _phoneController,
               keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 hintText: 'Contoh: 081234567890',
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
               ),
             ),
             const SizedBox(height: 16),
-            Text(
-              'Link Google Maps (Peta)',
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
+            Text('Link Google Maps (Peta)', style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
             TextFormField(
               controller: _mapLinkController,
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 hintText: 'https://maps.google.com/...',
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
               ),
             ),
             const SizedBox(height: 16),
-            Text(
-              'URL Gambar / Logo (Opsional)',
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
+            Text('URL Gambar / Logo (Opsional)', style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
             TextFormField(
               controller: _imageUrlController,
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 hintText: 'https://...',
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
               ),
             ),
             const SizedBox(height: 28),
             SizedBox(
               height: 50,
               child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.emeraldPrimary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
                 onPressed: _isSaving ? null : _save,
                 child: _isSaving
                     ? const SizedBox(
@@ -266,13 +182,7 @@ class _MajelisProfileFormPageState extends ConsumerState<MajelisProfileFormPage>
                           strokeWidth: 2,
                         ),
                       )
-                    : Text(
-                        'Simpan Perubahan',
-                        style: GoogleFonts.poppins(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                    : const Text('Simpan Perubahan'),
               ),
             ),
           ],
